@@ -108,6 +108,7 @@ const BORRADOR_RESPONSE_SCHEMA: Schema = {
       },
     },
   },
+
   required: [
     'tipo_movimiento',
     'monto_operacion',
@@ -633,11 +634,11 @@ export class AdaptadorGeminiIA implements CopilotoIA {
       ctx.ultimosMovimientos.length === 0
         ? 'Sin movimientos registrados todavía.'
         : ctx.ultimosMovimientos
-            .map(
-              (m, idx) =>
-                `${idx + 1}. [${m.estadoMovimiento}] ${m.tipoMovimiento} ${m.codigoMetodoPago} $${m.montoOperacion} (${m.origenCarga}) - "${m.conceptoDescripcion ?? 'Sin concepto'}"`,
-            )
-            .join('\n');
+          .map(
+            (m, idx) =>
+              `${idx + 1}. [${m.estadoMovimiento}] ${m.tipoMovimiento} ${m.codigoMetodoPago} $${m.montoOperacion} (${m.origenCarga}) - "${m.conceptoDescripcion ?? 'Sin concepto'}"`,
+          )
+          .join('\n');
 
     const prompt = [
       `Comercio: ${ctx.nombreComercio} · Caja #${ctx.numeroCaja} · Operador: ${ctx.operadorNombre}`,
