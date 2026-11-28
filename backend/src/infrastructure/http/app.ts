@@ -21,6 +21,7 @@ export interface BuildAppOptions {
 export function buildApp(options: BuildAppOptions): FastifyInstance {
   const app = Fastify({
     logger: process.env.NODE_ENV !== 'test',
+    bodyLimit: 10 * 1024 * 1024,
   });
 
   app.register(cors, {

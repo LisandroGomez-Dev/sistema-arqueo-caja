@@ -1,4 +1,5 @@
 import type {
+  EntradaImagenComprobanteIA,
   EntradaTextoVozIA,
   PropuestaCargaIA,
 } from '../../dto/CopilotoDTO.js';
@@ -8,4 +9,5 @@ import type {
  */
 export interface CopilotoIA {
   interpretarTextoOVoz(entrada: EntradaTextoVozIA): Promise<PropuestaCargaIA>;
+  leerComprobante(entrada: EntradaImagenComprobanteIA): Promise<PropuestaCargaIA>;
 }

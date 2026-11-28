@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import type { CajaFacade } from '../../../application/facade/CajaFacade.js';
 import { autenticarJWT, requerirRol } from '../plugins/jwtAuth.js';
-import { interpretarMovimientoBodySchema } from '../schemas/iaSchemas.js';
+import {
+  interpretarMovimientoBodySchema,
+  leerComprobanteBodySchema,
+} from '../schemas/iaSchemas.js';
 
 export async function iaRoutes(
   app: FastifyInstance,
@@ -21,6 +24,21 @@ export async function iaRoutes(
         texto: body.texto,
         audioBase64: body.audio_base64,
         audioMimeType: body.audio_mime_type,
+      });
+
+      return reply.status(200).send(resultado);
+    },
+  );
+
+  app.post(
+    '/ia/leer-comprobante',
+    { preHandler: preHandlerOperacion },
+    async (request, reply) => {
+      const body = leerComprobanteBodySchema.parse(request.body);
+      const resultado = await cajaFacade.leerComprobanteIA({
+        imagenBase64: body.imagen_base64,
+        mimeType: body.mime_type,
+        notaOpcional: body.nota_opcional,
       });
 
       return reply.status(200).send(resultado);

@@ -4,6 +4,7 @@ import {
   AdaptadorGeminiIA,
   parsearRespuestaBorradorGemini,
   parsearRespuestaCargaGemini,
+  parsearRespuestaComprobanteGemini,
 } from '../../src/infrastructure/ai/AdaptadorGeminiIA.js';
 
 describe('AdaptadorGeminiIA (Issue #8 · RN-02, RN-09, R2, R3)', () => {
@@ -332,5 +333,57 @@ describe('AdaptadorGeminiIA (Issue #8 · RN-02, RN-09, R2, R3)', () => {
     await expect(
       adaptador.interpretarTextoOVoz({ texto: 'Venta 1000' }),
     ).rejects.toThrow(CopilotoIANoDisponibleError);
+
+    await expect(
+      adaptador.leerComprobante({
+        imagenBase64: 'ZmFrZV9pbWFnZV9kYXRh',
+        mimeType: 'image/png',
+      }),
+    ).rejects.toThrow(CopilotoIANoDisponibleError);
+  });
+
+  it('parsea respuesta de comprobante con metadatos y marca revisión en tickets borrosos', () => {
+    const propuesta = parsearRespuestaComprobanteGemini(
+      JSON.stringify({
+        tipo_movimiento: 'INGRESO',
+        monto_operacion: '14500.00',
+        codigo_metodo_pago: 'QR_TRANSFERENCIA',
+        concepto_descripcion: 'Transferencia Mercado Pago · Juan Perez',
+        confianza: 0.96,
+        requiere_revision: false,
+        advertencia: null,
+        items_detectados: [],
+        pagos_divididos: [],
+        metadatos_comprobante: {
+          fecha_detectada: '28/11/2026 15:10',
+          emisor_o_referencia: 'Mercado Pago · Juan Perez',
+          numero_comprobante: '#984512',
+        },
+      }),
+    );
+
+    expect(propuesta.borradorPrincipal.montoOperacion).toBe('14500.00');
+    expect(propuesta.borradorPrincipal.codigoMetodoPago).toBe('QR_TRANSFERENCIA');
+    expect(propuesta.metadatosComprobante?.numero_comprobante).toBe('#984512');
+    expect(propuesta.borradorPrincipal.esConfiable()).toBe(true);
+
+    const borroso = parsearRespuestaComprobanteGemini(
+      JSON.stringify({
+        tipo_movimiento: 'INGRESO',
+        monto_operacion: '0.00',
+        codigo_metodo_pago: 'EFECTIVO',
+        concepto_descripcion: 'Ticket ilegible',
+        confianza: 0.3,
+        requiere_revision: true,
+        advertencia: 'Imagen borrosa: verificá el importe.',
+        items_detectados: [],
+        pagos_divididos: [],
+        metadatos_comprobante: null,
+      }),
+    );
+
+    expect(borroso.borradorPrincipal.requiereRevision).toBe(true);
+    expect(borroso.borradorPrincipal.esConfiable()).toBe(false);
+    expect(borroso.metadatosComprobante).toBeNull();
   });
 });

@@ -112,4 +112,92 @@ describe('API REST · Copiloto IA Carga por Texto/Voz (Issue #8 · RN-09, R3)', 
     });
     expect(manual.statusCode).toBe(201);
   });
+
+  it('POST /ia/leer-comprobante exige JWT (401), valida imagen/MIME (400), sugiere con metadatos (200) y degrada con 503', async () => {
+    const { ctx, app } = crearAppDePrueba();
+    const fakePngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+    const sinAuth = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ia/leer-comprobante',
+      payload: { imagen_base64: fakePngBase64, mime_type: 'image/png' },
+    });
+    expect(sinAuth.statusCode).toBe(401);
+
+    const loginC1 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { id_usuario: TEST_IDS.cajero1, pin: '1234' },
+    });
+    const tokenC1 = (loginC1.json() as { token: string }).token;
+
+    const apertura = await app.inject({
+      method: 'POST',
+      url: '/api/v1/turnos/abrir',
+      headers: { authorization: `Bearer ${tokenC1}` },
+      payload: { id_caja: TEST_IDS.caja1, fondo_inicial_efectivo: '15000.00' },
+    });
+    const idTurno = apertura.json().turno.id_turno as string;
+
+    const mimeInvalido = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ia/leer-comprobante',
+      headers: { authorization: `Bearer ${tokenC1}` },
+      payload: { imagen_base64: fakePngBase64, mime_type: 'application/pdf' },
+    });
+    expect(mimeInvalido.statusCode).toBe(400);
+
+    const base64Vacio = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ia/leer-comprobante',
+      headers: { authorization: `Bearer ${tokenC1}` },
+      payload: { imagen_base64: '   ', mime_type: 'image/png' },
+    });
+    expect(base64Vacio.statusCode).toBe(400);
+
+    const lectura = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ia/leer-comprobante',
+      headers: { authorization: `Bearer ${tokenC1}` },
+      payload: {
+        imagen_base64: `data:image/png;base64,${fakePngBase64}`,
+        mime_type: 'image/png',
+        nota_opcional: 'Transferencia cliente mostrador',
+      },
+    });
+    expect(lectura.statusCode).toBe(200);
+    const body = lectura.json();
+    expect(body.borrador.tipo_movimiento).toBe('INGRESO');
+    expect(body.borrador.codigo_metodo_pago).toBe('QR_TRANSFERENCIA');
+    expect(body.borrador.monto_operacion).toBe('14500.00');
+    expect(body.metadatos_comprobante?.numero_comprobante).toBe('OP-984512');
+
+    // Confirmación humana explícita con origen IA_COMPROBANTE
+    const confirmado = await app.inject({
+      method: 'POST',
+      url: `/api/v1/turnos/${idTurno}/movimientos`,
+      headers: { authorization: `Bearer ${tokenC1}` },
+      payload: {
+        tipo_movimiento: body.borrador.tipo_movimiento,
+        codigo_metodo_pago: body.borrador.codigo_metodo_pago,
+        monto_operacion: body.borrador.monto_operacion,
+        concepto_descripcion: body.borrador.concepto_descripcion,
+        origen_carga: 'IA_COMPROBANTE',
+      },
+    });
+    expect(confirmado.statusCode).toBe(201);
+    expect(confirmado.json().movimiento.origen_carga).toBe('IA_COMPROBANTE');
+
+    // Caída de IA -> 503
+    ctx.copilotoIA.simularError503 = true;
+    const caida = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ia/leer-comprobante',
+      headers: { authorization: `Bearer ${tokenC1}` },
+      payload: { imagen_base64: fakePngBase64, mime_type: 'image/png' },
+    });
+    expect(caida.statusCode).toBe(503);
+    expect(caida.json().codigo).toBe('COPILOTO_IA_NO_DISPONIBLE');
+  });
 });

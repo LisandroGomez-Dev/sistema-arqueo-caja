@@ -70,6 +70,7 @@ export class InterpretarCargaIAUseCase {
       total_items_calculado: propuesta.totalItemsCalculado,
       advertencia_conciliacion: propuesta.advertenciaConciliacion,
       es_pago_mixto_dividido: propuesta.esPagoMixtoDividido,
+      metadatos_comprobante: propuesta.metadatosComprobante,
       respuesta_asistente: respuestaAsistente,
     };
   }

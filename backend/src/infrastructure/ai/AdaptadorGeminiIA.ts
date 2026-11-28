@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   construirPropuestaCargaDeterministica,
   type BorradorMovimiento,
+  type EntradaImagenComprobanteIA,
   type EntradaTextoVozIA,
   type PropuestaCargaIA,
 } from '../../application/dto/CopilotoDTO.js';
@@ -173,6 +174,83 @@ const respuestaGeminiBorradorSchema = z.object({
     .default([]),
 });
 
+const SYSTEM_INSTRUCTION_COMPROBANTE = `Sos el Copiloto IA de un comercio argentino de mostrador (supermercado / almacén).
+Tu tarea es leer la imagen de un ticket fiscal, cupón de posnet, captura de transferencia bancaria/billetera virtual (Mercado Pago, Modo, Cuenta DNI, bancos) o factura/remito de proveedor, y devolver un JSON estructurado para armar un borrador de movimiento de caja.
+
+Reglas estrictas:
+1. Sentido contable (tipo_movimiento):
+   - INGRESO: transferencia recibida en la cuenta del comercio, cobro por QR/Mercado Pago, cupón de venta POSNET/Payway/Fiserv, ticket emitido por nuestro comercio al cliente.
+   - EGRESO: compra de mercadería/insumos a proveedor, boleta de servicio, pago realizado por el comercio, flete o gasto (si la nota del cajero lo aclara, priorizá su indicación).
+2. Método de pago exacto (codigo_metodo_pago):
+   - QR_TRANSFERENCIA: captura de Mercado Pago, Modo, transferencia CBU/CVU/alias, QR.
+   - TARJETA: cupón de POSNET, Visa, Mastercard, Cabal, Amex, Débito, Crédito, Payway, Fiserv, Getnet.
+   - EFECTIVO: ticket o recibo pagado en efectivo / contado.
+3. monto_operacion: SIEMPRE el TOTAL final del comprobante como string decimal exacto con 2 decimales (ej. "14500.00", sin signo "$" ni separadores de miles). En formato argentino "$ 14.500,00" significa "14500.00".
+4. items_detectados:
+   - Si es un ticket/remito con ítems individuales perfectamente legibles cuyos subtotales suman limpiamente al total, podés listarlos.
+   - Si es una captura de transferencia, cupón de tarjeta o ticket con impuestos/descuentos/percepciones complejas, dejá items_detectados: [] y colocá el TOTAL final exacto en monto_operacion.
+5. pagos_divididos: dejar [] salvo que el comprobante muestre explícitamente dos medios de pago distintos.
+6. metadatos_comprobante:
+   - fecha_detectada: fecha y hora legible tal como figura (ej. "28/11/2026 15:10") o null.
+   - emisor_o_referencia: comercio, banco, billetera, proveedor o remitente/destinatario (ej. "Mercado Pago · Juan Perez") o null.
+   - numero_comprobante: número de operación, ticket, lote/cupón o factura o null.
+7. Si la imagen está borrosa, cortada, muy oscura o no parece un comprobante válido: devolvé monto_operacion="0.00", confianza <= 0.4, requiere_revision=true y una advertencia clara en español rioplatense.
+8. Nunca inventes importes que no estén visibles en la imagen.`;
+
+const COMPROBANTE_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    ...BORRADOR_RESPONSE_SCHEMA.properties,
+    metadatos_comprobante: {
+      type: Type.OBJECT,
+      nullable: true,
+      properties: {
+        fecha_detectada: { type: Type.STRING, nullable: true },
+        emisor_o_referencia: { type: Type.STRING, nullable: true },
+        numero_comprobante: { type: Type.STRING, nullable: true },
+      },
+      required: [
+        'fecha_detectada',
+        'emisor_o_referencia',
+        'numero_comprobante',
+      ],
+    },
+  },
+  required: [
+    ...(BORRADOR_RESPONSE_SCHEMA.required ?? []),
+    'metadatos_comprobante',
+  ],
+};
+
+const metadatosComprobanteGeminiSchema = z
+  .object({
+    fecha_detectada: z
+      .string()
+      .max(60)
+      .nullable()
+      .optional()
+      .transform((v) => v?.trim() || null),
+    emisor_o_referencia: z
+      .string()
+      .max(160)
+      .nullable()
+      .optional()
+      .transform((v) => v?.trim() || null),
+    numero_comprobante: z
+      .string()
+      .max(80)
+      .nullable()
+      .optional()
+      .transform((v) => v?.trim() || null),
+  })
+  .nullable()
+  .optional()
+  .transform((v) => v ?? null);
+
+const respuestaGeminiComprobanteSchema = respuestaGeminiBorradorSchema.extend({
+  metadatos_comprobante: metadatosComprobanteGeminiSchema,
+});
+
 export const DEFAULT_MODELO_GEMINI = 'gemini-3.5-flash-lite';
 export const DEFAULT_MODELO_FALLBACK_GEMINI = 'gemini-3.1-flash-lite';
 
@@ -232,6 +310,31 @@ export function parsearRespuestaCargaGemini(rawText: string): PropuestaCargaIA {
   });
 }
 
+export function parsearRespuestaComprobanteGemini(
+  rawText: string,
+): PropuestaCargaIA {
+  const limpio = limpiarJsonMarkdown(rawText);
+  if (!limpio) {
+    throw new Error('Respuesta vacía de Gemini API.');
+  }
+
+  const parsedJson = JSON.parse(limpio) as unknown;
+  const validado = respuestaGeminiComprobanteSchema.parse(parsedJson);
+
+  return construirPropuestaCargaDeterministica({
+    tipoMovimiento: validado.tipo_movimiento,
+    montoOperacion: validado.monto_operacion,
+    codigoMetodoPago: validado.codigo_metodo_pago,
+    conceptoDescripcion: validado.concepto_descripcion ?? null,
+    confianza: validado.confianza,
+    requiereRevision: validado.requiere_revision,
+    advertencia: validado.advertencia ?? null,
+    itemsDetectados: validado.items_detectados,
+    pagosDivididos: validado.pagos_divididos,
+    metadatosComprobante: validado.metadatos_comprobante,
+  });
+}
+
 /**
  * Helper de compatibilidad que devuelve el borrador principal validado.
  */
@@ -270,6 +373,9 @@ export class AdaptadorGeminiIA implements CopilotoIA {
   private async invocarModelo(
     modelo: string,
     parts: GeminiPart[],
+    systemInstruction: string,
+    responseSchema: Schema,
+    parser: (rawText: string) => PropuestaCargaIA,
     budgetMs: number,
   ): Promise<PropuestaCargaIA> {
     if (!this.ai) {
@@ -286,22 +392,25 @@ export class AdaptadorGeminiIA implements CopilotoIA {
         model: modelo,
         contents: [{ role: 'user', parts }],
         config: {
-          systemInstruction: SYSTEM_INSTRUCTION_CARGA,
+          systemInstruction,
           responseMimeType: 'application/json',
-          responseSchema: BORRADOR_RESPONSE_SCHEMA,
+          responseSchema,
           temperature: 0.1,
           abortSignal: controller.signal,
         },
       });
 
-      return parsearRespuestaCargaGemini(response.text ?? '');
+      return parser(response.text ?? '');
     } finally {
       clearTimeout(timer);
     }
   }
 
-  async interpretarTextoOVoz(
-    entrada: EntradaTextoVozIA,
+  private async invocarConFallback(
+    parts: GeminiPart[],
+    systemInstruction: string,
+    responseSchema: Schema,
+    parser: (rawText: string) => PropuestaCargaIA,
   ): Promise<PropuestaCargaIA> {
     if (!this.ai) {
       throw new CopilotoIANoDisponibleError(
@@ -309,6 +418,58 @@ export class AdaptadorGeminiIA implements CopilotoIA {
       );
     }
 
+    const inicioMs = Date.now();
+    const budgetPrimario = this.modeloFallback
+      ? Math.min(this.timeoutMs, Math.floor(this.timeoutMs * 0.65))
+      : this.timeoutMs;
+
+    try {
+      return await this.invocarModelo(
+        this.modelo,
+        parts,
+        systemInstruction,
+        responseSchema,
+        parser,
+        budgetPrimario,
+      );
+    } catch (error) {
+      if (error instanceof CopilotoIANoDisponibleError) {
+        throw error;
+      }
+
+      console.warn('[AdaptadorGeminiIA]', {
+        modelo: this.modelo,
+        motivo: describirErrorSeguro(error),
+        elapsedMs: Date.now() - inicioMs,
+      });
+
+      const restanteMs = this.timeoutMs - (Date.now() - inicioMs);
+      if (this.modeloFallback && restanteMs >= 2000) {
+        try {
+          return await this.invocarModelo(
+            this.modeloFallback,
+            parts,
+            systemInstruction,
+            responseSchema,
+            parser,
+            restanteMs,
+          );
+        } catch (fallbackError) {
+          console.warn('[AdaptadorGeminiIA]', {
+            modelo: this.modeloFallback,
+            motivo: describirErrorSeguro(fallbackError),
+            elapsedMs: Date.now() - inicioMs,
+          });
+        }
+      }
+
+      throw new CopilotoIANoDisponibleError();
+    }
+  }
+
+  async interpretarTextoOVoz(
+    entrada: EntradaTextoVozIA,
+  ): Promise<PropuestaCargaIA> {
     const parts: GeminiPart[] = [];
 
     if (entrada.texto?.trim()) {
@@ -329,42 +490,41 @@ export class AdaptadorGeminiIA implements CopilotoIA {
       }
     }
 
-    const inicioMs = Date.now();
-    const budgetPrimario = this.modeloFallback
-      ? Math.min(this.timeoutMs, Math.floor(this.timeoutMs * 0.65))
-      : this.timeoutMs;
+    return this.invocarConFallback(
+      parts,
+      SYSTEM_INSTRUCTION_CARGA,
+      BORRADOR_RESPONSE_SCHEMA,
+      parsearRespuestaCargaGemini,
+    );
+  }
 
-    try {
-      return await this.invocarModelo(this.modelo, parts, budgetPrimario);
-    } catch (error) {
-      if (error instanceof CopilotoIANoDisponibleError) {
-        throw error;
-      }
+  async leerComprobante(
+    entrada: EntradaImagenComprobanteIA,
+  ): Promise<PropuestaCargaIA> {
+    const base64Limpio = entrada.imagenBase64
+      .replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '')
+      .trim();
 
-      console.warn('[AdaptadorGeminiIA]', {
-        modelo: this.modelo,
-        motivo: describirErrorSeguro(error),
-        elapsedMs: Date.now() - inicioMs,
-      });
+    const nota = entrada.notaOpcional?.trim();
+    const parts: GeminiPart[] = [
+      {
+        inlineData: {
+          data: base64Limpio,
+          mimeType: entrada.mimeType.trim(),
+        },
+      },
+      {
+        text: nota
+          ? `Leé este comprobante o ticket y devolvé el JSON estructurado. Nota del cajero: ${nota}`
+          : 'Leé este comprobante o ticket y devolvé el JSON estructurado del movimiento de caja.',
+      },
+    ];
 
-      const restanteMs = this.timeoutMs - (Date.now() - inicioMs);
-      if (this.modeloFallback && restanteMs >= 2000) {
-        try {
-          return await this.invocarModelo(
-            this.modeloFallback,
-            parts,
-            restanteMs,
-          );
-        } catch (fallbackError) {
-          console.warn('[AdaptadorGeminiIA]', {
-            modelo: this.modeloFallback,
-            motivo: describirErrorSeguro(fallbackError),
-            elapsedMs: Date.now() - inicioMs,
-          });
-        }
-      }
-
-      throw new CopilotoIANoDisponibleError();
-    }
+    return this.invocarConFallback(
+      parts,
+      SYSTEM_INSTRUCTION_COMPROBANTE,
+      COMPROBANTE_RESPONSE_SCHEMA,
+      parsearRespuestaComprobanteGemini,
+    );
   }
 }

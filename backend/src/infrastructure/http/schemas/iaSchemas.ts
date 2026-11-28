@@ -28,3 +28,32 @@ export const interpretarMovimientoBodySchema = z
 export type InterpretarMovimientoBody = z.infer<
   typeof interpretarMovimientoBodySchema
 >;
+
+export const leerComprobanteBodySchema = z.object({
+  imagen_base64: z
+    .string({
+      required_error: 'Adjuntá una imagen válida de ticket o comprobante.',
+    })
+    .trim()
+    .transform((v) =>
+      v.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '').trim(),
+    )
+    .refine((v) => v.length >= 16, {
+      message: 'La imagen del comprobante está vacía o incompleta.',
+    })
+    .refine((v) => v.length <= 8_000_000, {
+      message: 'La imagen supera el tamaño máximo permitido (8 MB en base64).',
+    }),
+  mime_type: z.enum(['image/jpeg', 'image/png', 'image/webp'], {
+    errorMap: () => ({
+      message: 'Formato de imagen no soportado. Usá JPG, PNG o WEBP.',
+    }),
+  }),
+  nota_opcional: z
+    .string()
+    .trim()
+    .max(400, 'La nota aclaratoria no puede superar los 400 caracteres.')
+    .optional(),
+});
+
+export type LeerComprobanteBody = z.infer<typeof leerComprobanteBodySchema>;

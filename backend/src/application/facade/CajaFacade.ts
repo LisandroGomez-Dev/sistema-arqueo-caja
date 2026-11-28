@@ -11,6 +11,7 @@ import type {
   HistorialArqueosResultadoDTO,
 } from '../dto/ArqueoDTO.js';
 import type {
+  EntradaImagenComprobanteIA,
   EntradaTextoVozIA,
   InterpretarMovimientoResultadoDTO,
 } from '../dto/CopilotoDTO.js';
@@ -57,6 +58,7 @@ import {
   type ConfigurarRedondeoInput,
 } from '../use-cases/ConfigurarRedondeoUseCase.js';
 import { InterpretarCargaIAUseCase } from '../use-cases/InterpretarCargaIAUseCase.js';
+import { LeerComprobanteIAUseCase } from '../use-cases/LeerComprobanteIAUseCase.js';
 import { ListarMovimientosTurnoUseCase } from '../use-cases/ListarMovimientosTurnoUseCase.js';
 import { ObtenerTurnoActivoUseCase } from '../use-cases/ObtenerTurnoActivoUseCase.js';
 import { ObtenerTurnoPorIdUseCase } from '../use-cases/ObtenerTurnoPorIdUseCase.js';
@@ -97,6 +99,7 @@ export class CajaFacade {
   private readonly cerrarTurnoUC: CerrarTurnoUseCase;
   private readonly consultarHistorialArqueosUC: ConsultarHistorialArqueosUseCase;
   private readonly interpretarCargaIAUC: InterpretarCargaIAUseCase;
+  private readonly leerComprobanteIAUC: LeerComprobanteIAUseCase;
 
   constructor(deps: CajaFacadeDependencies) {
     this.turnoRepo = deps.turnoRepo;
@@ -138,6 +141,7 @@ export class CajaFacade {
       deps.arqueoRepo,
     );
     this.interpretarCargaIAUC = new InterpretarCargaIAUseCase(deps.copilotoIA);
+    this.leerComprobanteIAUC = new LeerComprobanteIAUseCase(deps.copilotoIA);
   }
 
   async listarOperadoresActivos(): Promise<OperadorPublicoDTO[]> {
@@ -278,5 +282,11 @@ export class CajaFacade {
     entrada: EntradaTextoVozIA,
   ): Promise<InterpretarMovimientoResultadoDTO> {
     return this.interpretarCargaIAUC.ejecutar(entrada);
+  }
+
+  async leerComprobanteIA(
+    entrada: EntradaImagenComprobanteIA,
+  ): Promise<InterpretarMovimientoResultadoDTO> {
+    return this.leerComprobanteIAUC.ejecutar(entrada);
   }
 }

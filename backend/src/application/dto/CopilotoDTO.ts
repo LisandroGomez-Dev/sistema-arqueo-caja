@@ -8,6 +8,18 @@ export interface EntradaTextoVozIA {
   audioMimeType?: string;
 }
 
+export interface EntradaImagenComprobanteIA {
+  imagenBase64: string;
+  mimeType: string;
+  notaOpcional?: string;
+}
+
+export interface MetadatosComprobanteIADTO {
+  fecha_detectada: string | null;
+  emisor_o_referencia: string | null;
+  numero_comprobante: string | null;
+}
+
 export interface ItemDetectadoIADTO {
   descripcion: string;
   cantidad: number;
@@ -39,6 +51,7 @@ export interface ExtraccionCargaCrudaIA {
   advertencia: string | null;
   itemsDetectados?: ItemDetectadoCrudoIA[];
   pagosDivididos?: PagoDivididoCrudoIA[];
+  metadatosComprobante?: MetadatosComprobanteIADTO | null;
 }
 
 export interface BorradorMovimientoProps {
@@ -69,6 +82,7 @@ export interface InterpretarMovimientoResultadoDTO {
   total_items_calculado: string | null;
   advertencia_conciliacion: string | null;
   es_pago_mixto_dividido: boolean;
+  metadatos_comprobante?: MetadatosComprobanteIADTO | null;
   respuesta_asistente: string;
 }
 
@@ -134,6 +148,7 @@ export interface PropuestaCargaIAProps {
   totalItemsCalculado: string | null;
   advertenciaConciliacion: string | null;
   esPagoMixtoDividido: boolean;
+  metadatosComprobante?: MetadatosComprobanteIADTO | null;
 }
 
 /**
@@ -146,6 +161,7 @@ export class PropuestaCargaIA {
   readonly totalItemsCalculado: string | null;
   readonly advertenciaConciliacion: string | null;
   readonly esPagoMixtoDividido: boolean;
+  readonly metadatosComprobante: MetadatosComprobanteIADTO | null;
 
   constructor(props: PropuestaCargaIAProps) {
     this.borradores = props.borradores;
@@ -153,6 +169,7 @@ export class PropuestaCargaIA {
     this.totalItemsCalculado = props.totalItemsCalculado;
     this.advertenciaConciliacion = props.advertenciaConciliacion?.trim() || null;
     this.esPagoMixtoDividido = props.esPagoMixtoDividido;
+    this.metadatosComprobante = props.metadatosComprobante ?? null;
   }
 
   get borradorPrincipal(): BorradorMovimiento {
@@ -399,6 +416,7 @@ export function construirPropuestaCargaDeterministica(
         totalItemsCalculado: totalItemsStr,
         advertenciaConciliacion,
         esPagoMixtoDividido: true,
+        metadatosComprobante: extraccion.metadatosComprobante ?? null,
       });
     }
   }
@@ -444,6 +462,7 @@ export function construirPropuestaCargaDeterministica(
       totalItemsCalculado: totalItemsStr,
       advertenciaConciliacion: null,
       esPagoMixtoDividido: false,
+      metadatosComprobante: extraccion.metadatosComprobante ?? null,
     });
   }
 
@@ -464,5 +483,6 @@ export function construirPropuestaCargaDeterministica(
     totalItemsCalculado: null,
     advertenciaConciliacion: null,
     esPagoMixtoDividido: false,
+    metadatosComprobante: extraccion.metadatosComprobante ?? null,
   });
 }

@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import type { ArqueoCierreDTO } from '../../src/application/dto/ArqueoDTO.js';
 import {
   construirPropuestaCargaDeterministica,
+  type EntradaImagenComprobanteIA,
   type EntradaTextoVozIA,
   type PropuestaCargaIA,
 } from '../../src/application/dto/CopilotoDTO.js';
@@ -663,6 +664,39 @@ export class InMemoryCopilotoIA implements CopilotoIA {
       advertencia: requiereRevision
         ? 'Revisá los campos sugeridos antes de confirmar.'
         : null,
+    });
+  }
+
+  async leerComprobante(
+    entrada: EntradaImagenComprobanteIA,
+  ): Promise<PropuestaCargaIA> {
+    if (this.simularError503) {
+      throw new CopilotoIANoDisponibleError();
+    }
+
+    const nota = (entrada.notaOpcional ?? '').toLowerCase();
+    const esEgreso = /proveedor|compra|gasto|egreso|factura/.test(nota);
+    const confianza = this.simularBajaConfianza ? 0.58 : 0.95;
+
+    return construirPropuestaCargaDeterministica({
+      tipoMovimiento: esEgreso ? 'EGRESO' : 'INGRESO',
+      montoOperacion: '14500.00',
+      codigoMetodoPago: esEgreso ? 'EFECTIVO' : 'QR_TRANSFERENCIA',
+      conceptoDescripcion:
+        entrada.notaOpcional?.trim() || 'Transferencia comprobante Mercado Pago',
+      confianza,
+      requiereRevision: confianza < 0.8,
+      advertencia:
+        confianza < 0.8
+          ? 'Imagen parcialmente borrosa: verificá el importe del comprobante.'
+          : null,
+      metadatosComprobante: {
+        fecha_detectada: '28/11/2026 15:10',
+        emisor_o_referencia: esEgreso
+          ? 'Distribuidora Mayorista'
+          : 'Mercado Pago · Juan Perez',
+        numero_comprobante: 'OP-984512',
+      },
     });
   }
 }
