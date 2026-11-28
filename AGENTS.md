@@ -9,7 +9,7 @@ Este archivo es la guía operativa obligatoria para cualquier agente u orquestad
 Toda la fase `v0.1` está cerrada y aprobada. **Ningún agente puede inventar requisitos, cambiar el stack ni alterar el modelo de datos** sin aprobación explícita del usuario:
 
 1. **ERS y Reglas de Negocio (`RN-01` a `RN-10`):** `docs/01-alcance-y-reglas.md`
-2. **Modelo de Datos 3FN (8 entidades en español):** `docs/02-modelo-datos.md`
+2. **Modelo de Datos 3FN (9 entidades en español — Multi-Caja):** `docs/02-modelo-datos.md`
 3. **Arquitectura Hexagonal, GoF, API REST y Contratos Gemini:** `docs/03-arquitectura-dos-capas.md`
 4. **Flujo de Pantallas Desktop-First (`1280px`) y Chat Lateral (`M1`):** `docs/04-flujo-pantallas.md`
 5. **Diseño interactivo en Figma:** `https://www.figma.com/design/4zI3UPcfyBMwTlqohPu7vF`
@@ -98,15 +98,15 @@ Usar exactamente los nombres de tablas y columnas definidos en `docs/02-modelo-d
 | Milestone | Issue | Alcance | Estado |
 | :--- | :---: | :--- | :---: |
 | `v0.1` | `#1`, `#11`, `#12`, `#13` | Documentación funcional, DER, arquitectura y diseño UX/UI | ✅ Cerrado |
-| `v0.2` | **`#2`** | Scaffolding `backend/` + `frontend/`, Auth PIN/JWT y **Apertura de Turno** (`RN-02`, `RN-05`, `RN-06`) | 🟢 Próximo |
-| `v0.2` | **`#3`** | Registro rápido de **Ingresos/Egresos** y Libro Diario en vivo (`RN-02`, `RN-06`) | ⏳ Pendiente |
-| `v0.2` | **`#4`** | **Anulación lógica** con motivo obligatorio y rol `ENCARGADO` (`RN-01`, `RN-08`) | ⏳ Pendiente |
-| `v0.3` | **`#5`** | **Motor determinístico de redondeo/tolerancia** + configuración (`RF-09`) + suite Vitest | ⏳ Pendiente |
-| `v0.3` | **`#6`** | **Pantalla Arqueo y Cierre en 1 Clic** + transacción atómica + comprobante WhatsApp | ⏳ Pendiente |
-| `v0.3` | **`#7`** | **Panel Encargado**: historial de cierres, filtros y acumulado mensual por cajero | ⏳ Pendiente |
-| `v0.4` | **`#8`** | **Chat Copiloto IA (Drawer Derecha → Izquierda)**: carga por texto/voz (`RN-09`) | ⏳ Pendiente |
-| `v0.4` | **`#9`** | **Lectura de tickets/comprobantes** por imagen dentro del chat IA | ⏳ Pendiente |
-| `v0.4` | **`#10`** | **Asistente Operativo 24/7** + partes de incidencia (`RN-10`) + resolución en Panel Encargado | ⏳ Pendiente |
+| `v0.2` | **`#2`** | Scaffolding `backend/` + `frontend/`, Auth PIN/JWT y **Apertura de Turno** (`RN-02`, `RN-05`, `RN-06`) | ✅ Cerrado |
+| `v0.2` | **`#3`** | Registro rápido de **Ingresos/Egresos** y Libro Diario en vivo (`RN-02`, `RN-06`) | ✅ Cerrado |
+| `v0.2` | **`#4`** | **Anulación lógica** con motivo obligatorio y rol `ENCARGADO` (`RN-01`, `RN-08`) | ✅ Cerrado |
+| `v0.3` | **`#5`** | **Motor determinístico de redondeo/tolerancia** + configuración (`RF-09`) + suite Vitest | ✅ Cerrado |
+| `v0.3` | **`#6`** | **Pantalla Arqueo y Cierre en 1 Clic** + transacción atómica + comprobante WhatsApp | ✅ Cerrado |
+| `v0.3` | **`#7`** | **Panel Encargado**: historial de cierres, filtros y acumulado mensual por cajero | ✅ Cerrado |
+| `v0.4` | **`#8`** | **Chat Copiloto IA (Drawer Derecha → Izquierda)**: carga por texto/voz, multi-ítem y pagos mixtos (`RN-09`) | ✅ Cerrado |
+| `v0.4` | **`#9`** | **Lectura de tickets/comprobantes** por imagen / portapapeles dentro del chat IA | ✅ Cerrado |
+| `v0.4` | **`#10`** | **Asistente Operativo 24/7** + partes de incidencia (`RN-10`) + resolución en Panel Encargado | ✅ Cerrado |
 
 ---
 

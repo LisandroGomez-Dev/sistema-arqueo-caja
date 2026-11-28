@@ -99,8 +99,8 @@ backend/
 | Tipo | Puerto (Interfaz) | Adaptador Concreto | Responsabilidad |
 | :--- | :--- | :--- | :--- |
 | **Entrada (Driving)** | `CajaFacade` / Casos de Uso | `FastifyHttpController` + `ZodValidator` + `RoleGuard` | Expone la API REST, valida payloads y exige rol `CAJERO` / `ENCARGADO` (`RN-08`). |
-| **Salida (Driven)** | `*RepositoryPort` | `Prisma*Repository` (PostgreSQL) | Persiste las 8 tablas del DER en transacciones atómicas. |
-| **Salida (Driven)** | `CopilotoIA` | `AdaptadorGeminiIA` (`@google/genai`) | Invoca `gemini-3.5-flash-lite` con JSON Schema estricto, timeout 8s y manejo de fallos (`R3`). |
+| **Salida (Driven)** | `*RepositoryPort` | `Prisma*Repository` (PostgreSQL) | Persiste las 9 tablas del DER en transacciones atómicas. |
+| **Salida (Driven)** | `CopilotoIA` | `AdaptadorGeminiIA` (`@google/genai`) | Invoca `gemini-3.5-flash-lite` (fallback `gemini-3.1-flash-lite`) con JSON Schema estricto, timeout 8s y manejo de fallos (`R3`). |
 
 ---
 
@@ -181,6 +181,7 @@ El adaptador `AdaptadorGeminiIA` envía `responseMimeType: "application/json"` y
 ```
 
 - `monto_operacion` se devuelve como **string decimal** (ej. `"8500.00"`) para parsearlo directo a `Decimal` sin pasar por punto flotante.
+- **Soporte multi-ítem, pagos mixtos y metadatos de comprobantes (`#8`, `#9`):** cuando el operador menciona múltiples productos o medios de pago distintos, la IA solo extrae `items_detectados` y `pagos_divididos`; la Capa 1 determinística (`decimal.js` en backend y `BigInt` en centavos en frontend) calcula subtotales, sumas exactas, `"el resto"` y agrupa en `borradores[]` separados por método (`RN-02`), alertando ante diferencias de conciliación. En `#9` se incorporan además `metadatos_comprobante` (`fecha_detectada`, `emisor_o_referencia`, `numero_comprobante`).
 - El borrador se muestra editable en el Frontend; recién al confirmar se llama a `POST /api/v1/turnos/:idTurno/movimientos` con `origen_carga = 'IA_VOZ_TEXTO'` o `'IA_COMPROBANTE'`.
 
 ### 8.2 Contrato del Asistente Operativo de Turno 24/7 (`#10`)
@@ -201,8 +202,8 @@ Disponible para **todos los turnos (mañana, tarde y noche)** dentro del panel d
 ```
 
 ### 8.3 Resiliencia y Degradación Elegante (`R3`)
-- **Timeout máximo:** `8 segundos` por consulta a Gemini API.
-- **Fallback operativo:** Ante error `429`, `503` o timeout, el backend retorna `503 Service Unavailable` con mensaje amigable y el mostrador habilita de inmediato el formulario manual tradicional sin interrumpir ventas ni cierres.
+- **Timeout máximo y fallback:** `8 segundos` totales por consulta a Gemini API, con fallback automático transparente desde `gemini-3.5-flash-lite` hacia `gemini-3.1-flash-lite` ante errores `503`/`429` o demora del modelo primario.
+- **Fallback operativo:** Ante error `429`, `503` o timeout, el backend retorna `503 Service Unavailable` con mensaje amigable y el mostrador habilita de inmediato el formulario manual tradicional (o carga manual de Parte de Incidencia) sin interrumpir ventas ni cierres.
 
 ---
 
