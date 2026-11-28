@@ -6,7 +6,7 @@ import {
   TEST_IDS,
 } from '../helpers/inMemoryAdapters.js';
 
-function crearAppDePrueba() {
+function crearAppDePrueba(iaRateLimit?: { maxRequests: number; windowMs: number }) {
   const ctx = crearContextoEnMemoria();
   const cajaFacade = new CajaFacade(ctx);
   return {
@@ -16,6 +16,7 @@ function crearAppDePrueba() {
       jwtSecret: 'test-jwt-secret-arqueo-caja',
       frontendUrls: ['http://localhost:5173'],
       enableSentry: false,
+      iaRateLimit,
     }),
   };
 }
@@ -199,5 +200,66 @@ describe('API REST · Copiloto IA Carga por Texto/Voz (Issue #8 · RN-09, R3)', 
     });
     expect(caida.statusCode).toBe(503);
     expect(caida.json().codigo).toBe('COPILOTO_IA_NO_DISPONIBLE');
+  });
+
+  it('aplica rate-limit por IP en /api/v1/ia/* devolviendo 429 LIMITE_CONSULTAS_IA con Retry-After', async () => {
+    const { app } = crearAppDePrueba({ maxRequests: 2, windowMs: 60_000 });
+
+    const loginC1 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { id_usuario: TEST_IDS.cajero1, pin: '1234' },
+    });
+    const tokenC1 = (loginC1.json() as { token: string }).token;
+
+    const r1 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ia/interpretar-movimiento',
+      headers: {
+        authorization: `Bearer ${tokenC1}`,
+        'x-forwarded-for': '203.0.113.10',
+      },
+      payload: { texto: 'Vendí 1000 en efectivo' },
+    });
+    expect(r1.statusCode).toBe(200);
+    expect(r1.headers['x-ratelimit-limit']).toBe('2');
+    expect(r1.headers['x-ratelimit-remaining']).toBe('1');
+
+    const r2 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ia/interpretar-movimiento',
+      headers: {
+        authorization: `Bearer ${tokenC1}`,
+        'x-forwarded-for': '203.0.113.10',
+      },
+      payload: { texto: 'Vendí 2000 en efectivo' },
+    });
+    expect(r2.statusCode).toBe(200);
+    expect(r2.headers['x-ratelimit-remaining']).toBe('0');
+
+    const r3 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ia/interpretar-movimiento',
+      headers: {
+        authorization: `Bearer ${tokenC1}`,
+        'x-forwarded-for': '203.0.113.10',
+      },
+      payload: { texto: 'Vendí 3000 en efectivo' },
+    });
+    expect(r3.statusCode).toBe(429);
+    expect(r3.json().codigo).toBe('LIMITE_CONSULTAS_IA');
+    expect(Number(r3.headers['retry-after'])).toBeGreaterThanOrEqual(1);
+
+    // Otra IP mantiene su propia cuota
+    const otraIp = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ia/interpretar-movimiento',
+      headers: {
+        authorization: `Bearer ${tokenC1}`,
+        'x-forwarded-for': '198.51.100.22',
+      },
+      payload: { texto: 'Vendí 4000 en efectivo' },
+    });
+    expect(otraIp.statusCode).toBe(200);
   });
 });

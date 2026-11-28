@@ -2,6 +2,10 @@ import type { FastifyInstance } from 'fastify';
 import type { CajaFacade } from '../../../application/facade/CajaFacade.js';
 import { autenticarJWT, requerirRol } from '../plugins/jwtAuth.js';
 import {
+  crearRateLimitIA,
+  type OpcionesRateLimitIA,
+} from '../plugins/rateLimitIA.js';
+import {
   asistenteOperativoBodySchema,
   interpretarMovimientoBodySchema,
   leerComprobanteBodySchema,
@@ -10,10 +14,13 @@ import {
 export async function iaRoutes(
   app: FastifyInstance,
   cajaFacade: CajaFacade,
+  rateLimitOpciones?: Partial<OpcionesRateLimitIA>,
 ): Promise<void> {
+  const verificarRateLimitIA = crearRateLimitIA(rateLimitOpciones);
   const preHandlerOperacion = [
     autenticarJWT,
     requerirRol(['CAJERO', 'ENCARGADO']),
+    verificarRateLimitIA,
   ];
 
   app.post(

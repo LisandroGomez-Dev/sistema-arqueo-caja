@@ -5,6 +5,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import type { CajaFacade } from '../../application/facade/CajaFacade.js';
 import { DominioError } from '../../domain/errors/DominioError.js';
+import type { OpcionesRateLimitIA } from './plugins/rateLimitIA.js';
 import { authRoutes } from './routes/authRoutes.js';
 import { configuracionRoutes } from './routes/configuracionRoutes.js';
 import { healthRoutes } from './routes/healthRoutes.js';
@@ -17,6 +18,7 @@ export interface BuildAppOptions {
   jwtSecret: string;
   frontendUrls: string[];
   enableSentry?: boolean;
+  iaRateLimit?: Partial<OpcionesRateLimitIA>;
 }
 
 export function buildApp(options: BuildAppOptions): FastifyInstance {
@@ -71,7 +73,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       await authRoutes(api, options.cajaFacade);
       await turnoRoutes(api, options.cajaFacade);
       await configuracionRoutes(api, options.cajaFacade);
-      await iaRoutes(api, options.cajaFacade);
+      await iaRoutes(api, options.cajaFacade, options.iaRateLimit);
       await incidenciaRoutes(api, options.cajaFacade);
     },
     { prefix: '/api/v1' },
