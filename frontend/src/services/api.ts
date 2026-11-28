@@ -181,6 +181,12 @@ export interface BorradorMovimientoIA {
   es_confiable: boolean;
 }
 
+export interface MetadatosComprobanteIA {
+  fecha_detectada: string | null;
+  emisor_o_referencia: string | null;
+  numero_comprobante: string | null;
+}
+
 export interface RespuestaInterpretarIA {
   borrador: BorradorMovimientoIA;
   borradores: BorradorMovimientoIA[];
@@ -188,6 +194,7 @@ export interface RespuestaInterpretarIA {
   total_items_calculado: string | null;
   advertencia_conciliacion: string | null;
   es_pago_mixto_dividido: boolean;
+  metadatos_comprobante?: MetadatosComprobanteIA | null;
   respuesta_asistente: string;
 }
 
@@ -608,6 +615,17 @@ export function interpretarMovimientoIA(payload: {
   audio_mime_type?: string;
 }): Promise<RespuestaInterpretarIA> {
   return request('/ia/interpretar-movimiento', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function leerComprobanteIA(payload: {
+  imagen_base64: string;
+  mime_type: 'image/jpeg' | 'image/png' | 'image/webp';
+  nota_opcional?: string;
+}): Promise<RespuestaInterpretarIA> {
+  return request('/ia/leer-comprobante', {
     method: 'POST',
     body: payload,
   });

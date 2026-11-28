@@ -13,11 +13,19 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type FormEvent,
+} from 'react';
 import {
   formatearPesos,
   normalizarEntradaMonetaria,
 } from '../lib/formatMoney';
+import { prepararImagenComprobante } from '../lib/imagenComprobante';
 import {
   calcularSubtotalItem,
   diferenciaDecimalExacta,
@@ -27,11 +35,14 @@ import {
 import {
   ApiError,
   interpretarMovimientoIA,
+  leerComprobanteIA,
   registrarMovimientoTurno,
   type BorradorMovimientoIA,
   type CodigoMetodoPago,
   type ItemDetectadoIA,
+  type MetadatosComprobanteIA,
   type MovimientoCaja,
+  type OrigenCarga,
   type TipoMovimiento,
   type TurnoActivo,
 } from '../services/api';
@@ -101,9 +112,12 @@ interface MensajeChat {
   emisor: 'USUARIO' | 'ASISTENTE';
   texto: string;
   esAlertaFallback?: boolean;
+  imagenPreviewUrl?: string;
   items?: ItemEditableState[];
   borradores?: BorradorEditableState[];
   esPagoMixtoDividido?: boolean;
+  metadatosComprobante?: MetadatosComprobanteIA | null;
+  origenCarga?: Extract<OrigenCarga, 'IA_VOZ_TEXTO' | 'IA_COMPROBANTE'>;
   metodoPorDefectoItems?: CodigoMetodoPago;
   tipoPorDefectoItems?: TipoMovimiento;
   confianzaBase?: number;
@@ -194,16 +208,20 @@ export function ChatCopilotoDrawer({
     {
       id: 'bienvenida',
       emisor: 'ASISTENTE',
-      texto: `Hola, estoy listo en Caja #${numeroCaja}. Escribime o dictame uno o varios productos (incluso con pago mixto) y armo el listado verificable + borrador (RN-09).`,
+      texto: `Hola, estoy listo en Caja #${numeroCaja}. Escribime, dictame uno o varios productos, o subí/pegá (Ctrl+V) una foto de ticket o transferencia para armar el borrador (RN-09).`,
     },
   ]);
   const [entrada, setEntrada] = useState('');
   const [textoParcialVoz, setTextoParcialVoz] = useState('');
-  const [consultando, setConsultando] = useState(false);
+  const [consultandoTipo, setConsultandoTipo] = useState<
+    'TEXTO_VOZ' | 'COMPROBANTE' | null
+  >(null);
+  const consultando = consultandoTipo !== null;
   const [confirmandoKey, setConfirmandoKey] = useState<string | null>(null);
   const [grabandoVoz, setGrabandoVoz] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const finHiloRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLocal | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -242,7 +260,7 @@ export function ChatCopilotoDrawer({
       ...prev,
       { id: idUser, emisor: 'USUARIO', texto: payload.textoMostrar },
     ]);
-    setConsultando(true);
+    setConsultandoTipo('TEXTO_VOZ');
 
     try {
       const res = await interpretarMovimientoIA({
@@ -268,6 +286,8 @@ export function ChatCopilotoDrawer({
             borradorInicialDesdeIA(b, idx),
           ),
           esPagoMixtoDividido: Boolean(res.es_pago_mixto_dividido),
+          metadatosComprobante: res.metadatos_comprobante ?? null,
+          origenCarga: 'IA_VOZ_TEXTO',
           metodoPorDefectoItems: listaBorradores[0]?.codigo_metodo_pago ?? 'EFECTIVO',
           tipoPorDefectoItems: listaBorradores[0]?.tipo_movimiento ?? 'INGRESO',
           confianzaBase: listaBorradores[0]?.confianza ?? 0.9,
@@ -290,7 +310,118 @@ export function ChatCopilotoDrawer({
         },
       ]);
     } finally {
-      setConsultando(false);
+      setConsultandoTipo(null);
+    }
+  }
+
+  async function procesarArchivoComprobante(file: File) {
+    if (consultando) return;
+    const nota = entrada.trim();
+    const ahora = Date.now();
+
+    let preparada;
+    try {
+      preparada = await prepararImagenComprobante(file);
+    } catch (err) {
+      agregarAvisoProximoIssue(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo procesar la imagen seleccionada.',
+      );
+      return;
+    }
+
+    if (nota) {
+      setEntrada('');
+    }
+
+    setMensajes((prev) => [
+      ...prev,
+      {
+        id: `u-img-${ahora}`,
+        emisor: 'USUARIO',
+        texto: nota
+          ? `📷 ${preparada.nombreArchivo} · "${nota}"`
+          : `📷 Comprobante adjunto (${preparada.nombreArchivo})`,
+        imagenPreviewUrl: preparada.previewUrl,
+      },
+    ]);
+    setConsultandoTipo('COMPROBANTE');
+
+    try {
+      const res = await leerComprobanteIA({
+        imagen_base64: preparada.base64,
+        mime_type: preparada.mimeType,
+        nota_opcional: nota || undefined,
+      });
+
+      const listaBorradores =
+        res.borradores && res.borradores.length > 0
+          ? res.borradores
+          : [res.borrador];
+      const listaItems = res.items_detectados ?? [];
+
+      setMensajes((prev) => [
+        ...prev,
+        {
+          id: `a-img-${ahora + 1}`,
+          emisor: 'ASISTENTE',
+          texto: res.respuesta_asistente,
+          items: itemsInicialesDesdeIA(listaItems, ahora + 1),
+          borradores: listaBorradores.map((b, idx) =>
+            borradorInicialDesdeIA(b, idx),
+          ),
+          esPagoMixtoDividido: Boolean(res.es_pago_mixto_dividido),
+          metadatosComprobante: res.metadatos_comprobante ?? null,
+          origenCarga: 'IA_COMPROBANTE',
+          metodoPorDefectoItems:
+            listaBorradores[0]?.codigo_metodo_pago ?? 'EFECTIVO',
+          tipoPorDefectoItems: listaBorradores[0]?.tipo_movimiento ?? 'INGRESO',
+          confianzaBase: listaBorradores[0]?.confianza ?? 0.9,
+        },
+      ]);
+    } catch (err) {
+      const esCaidaIA = err instanceof ApiError && err.status === 503;
+      const mensajeError =
+        err instanceof ApiError
+          ? err.message
+          : 'No se pudo leer el comprobante. Usá la carga rápida manual.';
+
+      setMensajes((prev) => [
+        ...prev,
+        {
+          id: `err-img-${Date.now()}`,
+          emisor: 'ASISTENTE',
+          texto: mensajeError,
+          esAlertaFallback: esCaidaIA || !(err instanceof ApiError),
+        },
+      ]);
+    } finally {
+      setConsultandoTipo(null);
+    }
+  }
+
+  function manejarSeleccionArchivo(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) {
+      void procesarArchivoComprobante(file);
+    }
+  }
+
+  function manejarPegarImagen(e: ClipboardEvent<HTMLElement>) {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      if (item && item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          void procesarArchivoComprobante(file);
+          return;
+        }
+      }
     }
   }
 
@@ -568,7 +699,7 @@ export function ChatCopilotoDrawer({
         codigo_metodo_pago: borrador.metodo,
         monto_operacion: validacion.decimal,
         concepto_descripcion: validacion.concepto || null,
-        origen_carga: 'IA_VOZ_TEXTO',
+        origen_carga: msg?.origenCarga ?? 'IA_VOZ_TEXTO',
       });
 
       onMovimientoConfirmado(movimiento, turno);
@@ -628,7 +759,7 @@ export function ChatCopilotoDrawer({
               codigo_metodo_pago: item.borrador.metodo,
               monto_operacion: item.decimal,
               concepto_descripcion: item.concepto || null,
-              origen_carga: 'IA_VOZ_TEXTO',
+              origen_carga: msg?.origenCarga ?? 'IA_VOZ_TEXTO',
             },
           );
           onMovimientoConfirmado(movimiento, turno);
@@ -667,7 +798,17 @@ export function ChatCopilotoDrawer({
       />
 
       {/* Drawer Derecha -> Izquierda (440px en desktop / 100% móvil) */}
-      <aside className="relative z-10 w-full sm:w-[440px] h-full bg-[#F8FAFC] shadow-[-12px_0_40px_rgba(15,23,42,0.22)] flex flex-col border-l border-slate-200">
+      <aside
+        onPaste={manejarPegarImagen}
+        className="relative z-10 w-full sm:w-[440px] h-full bg-[#F8FAFC] shadow-[-12px_0_40px_rgba(15,23,42,0.22)] flex flex-col border-l border-slate-200"
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={manejarSeleccionArchivo}
+          className="hidden"
+        />
         {/* Header oscuro (#0F172A) */}
         <header className="shrink-0 bg-[#0F172A] text-white px-5 py-4 space-y-3">
           <div className="flex items-start justify-between gap-3">
@@ -712,12 +853,9 @@ export function ChatCopilotoDrawer({
 
             <button
               type="button"
-              onClick={() =>
-                agregarAvisoProximoIssue(
-                  'La lectura automática de tickets por foto se habilita en el próximo Issue (#9). Por ahora podés dictarme o escribir el movimiento.',
-                )
-              }
-              className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 border border-slate-700 px-3 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+              disabled={consultando}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 border border-slate-700 px-3 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-60 cursor-pointer"
             >
               <Camera className="w-3 h-3" />
               <span>Leer ticket</span>
@@ -761,8 +899,15 @@ export function ChatCopilotoDrawer({
             if (msg.emisor === 'USUARIO') {
               return (
                 <div key={msg.id} className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-[#0F172A] text-white px-4 py-2.5 text-sm shadow-sm">
-                    {msg.texto}
+                  <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-[#0F172A] text-white px-4 py-2.5 text-sm shadow-sm space-y-2">
+                    {msg.imagenPreviewUrl && (
+                      <img
+                        src={msg.imagenPreviewUrl}
+                        alt="Comprobante adjunto"
+                        className="max-h-40 w-auto rounded-lg border border-slate-700 bg-white object-contain"
+                      />
+                    )}
+                    <p>{msg.texto}</p>
                   </div>
                 </div>
               );
@@ -832,6 +977,29 @@ export function ChatCopilotoDrawer({
                       Volver a carga rápida manual
                     </button>
                   )}
+
+                  {msg.metadatosComprobante &&
+                    (msg.metadatosComprobante.fecha_detectada ||
+                      msg.metadatosComprobante.emisor_o_referencia ||
+                      msg.metadatosComprobante.numero_comprobante) && (
+                      <div className="flex flex-wrap gap-1.5 text-[11px]">
+                        {msg.metadatosComprobante.fecha_detectada && (
+                          <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-slate-700">
+                            📅 {msg.metadatosComprobante.fecha_detectada}
+                          </span>
+                        )}
+                        {msg.metadatosComprobante.emisor_o_referencia && (
+                          <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-700">
+                            🧾 {msg.metadatosComprobante.emisor_o_referencia}
+                          </span>
+                        )}
+                        {msg.metadatosComprobante.numero_comprobante && (
+                          <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-slate-700">
+                            # {msg.metadatosComprobante.numero_comprobante}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                   {/* Listado verificable y editable de productos (Capa 1 determinística) */}
                   {itemsMsg.length > 0 && (
@@ -1269,7 +1437,11 @@ export function ChatCopilotoDrawer({
             <div className="flex justify-start">
               <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600 flex items-center gap-2 shadow-sm">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600" />
-                <span>Analizando con Copiloto IA...</span>
+                <span>
+                  {consultandoTipo === 'COMPROBANTE'
+                    ? 'Leyendo comprobante con Copiloto IA...'
+                    : 'Analizando con Copiloto IA...'}
+                </span>
               </div>
             </div>
           )}
@@ -1318,13 +1490,10 @@ export function ChatCopilotoDrawer({
 
           <button
             type="button"
-            title="Leer ticket por foto (disponible en Issue #9)"
-            onClick={() =>
-              agregarAvisoProximoIssue(
-                'La carga por foto de ticket/comprobante se habilita en el próximo Issue (#9).',
-              )
-            }
-            className="h-10 w-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 flex items-center justify-center cursor-pointer shrink-0"
+            disabled={consultando}
+            title="Subir foto de ticket o comprobante (también podés pegar con Ctrl+V)"
+            onClick={() => fileInputRef.current?.click()}
+            className="h-10 w-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center disabled:opacity-60 cursor-pointer shrink-0"
             aria-label="Adjuntar foto de ticket"
           >
             <Camera className="w-4 h-4" />
