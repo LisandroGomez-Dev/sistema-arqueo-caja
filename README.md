@@ -2,6 +2,7 @@
 
 Sistema web **multi-caja** orientado a automatizar el registro de ingresos/egresos por método de pago y simplificar el **arqueo y cierre de caja en 1 clic**, incorporando un **Copiloto IA (`gemini-3.5-flash-lite` con fallback `gemini-3.1-flash-lite`)** en formato chat lateral deslizable para carga rápida manos libres, lectura de comprobantes y asistencia operativa 24/7 en cualquier turno.
 
+> 🌐 **Demo en Vivo (Vercel + Supabase):** [**sistema-arqueo-caja-dusky.vercel.app**](https://sistema-arqueo-caja-dusky.vercel.app) *(acceso demo en 1 clic desde el login · Cajero `1234` / `4321` · Encargado `5678`)*  
 > 📋 **Seguimiento del proyecto:** Podés ver el avance completo en el tablero Kanban: [**Roadmap - Sistema Arqueo de Caja**](https://github.com/LisandroGomez-Dev/sistema-arqueo-caja/projects)
 
 ---
@@ -44,7 +45,8 @@ En la mayoría de los comercios chicos y medianos, el cierre de caja sigue siend
 | **Base de Datos** | Prisma ORM + PostgreSQL (Supabase) | 9 tablas en 3FN, índices únicos parciales y transacciones ACID. |
 | **Copiloto IA** | `@google/genai` (`gemini-3.5-flash-lite` → fallback `3.1-flash-lite`) | *Structured Outputs* JSON Schema + validación Zod (`RN-09`, `R3`). |
 | **Frontend** | React + Vite + TypeScript + Tailwind CSS + Lucide | Desktop-first (`1280px`) + responsive, atajos `F1`/`F2`/`Ctrl+K`/`Esc`. |
-| **Testing** | Vitest (`23` archivos · `70` tests) | Dominio puro, casos de uso, adaptador IA e integración HTTP (`app.inject`). |
+| **Testing** | Vitest (`23` archivos · `71` tests) | Dominio puro, casos de uso, adaptador IA, rate-limit e integración HTTP (`app.inject`). |
+| **Seguridad y Deploy** | Vercel Services + Supabase Pooler + Rate-Limit IA | Frontend Vite y Backend Fastify unificados bajo una sola URL (`vercel.json`) y cuota IA de `15 req/min` por IP (`HTTP 429`). |
 | **Patrones GoF** | **Facade**, **State**, **Strategy**, **Adapter** | `CajaFacade`, `EstadoTurno`, `EstrategiaRedondeo`, `AdaptadorGeminiIA`. |
 
 ---
@@ -76,14 +78,15 @@ npm install
 npm run dev
 ```
 
-### 3. Credenciales demo (creadas por `prisma db seed`)
-- **Cajero 1:** PIN `1234`
-- **Cajero 2:** PIN `4321`
-- **Encargado / Dueño:** PIN `5678`
+### 3. Credenciales demo (en vivo y creadas por `prisma db seed`)
+En la demo publicada (`VITE_MODO_DEMO=true`) tenés botones de **acceso rápido en 1 clic** en la pantalla de inicio, o podés ingresar manualmente con teclado numérico:
+- **Cajero 1 (Lucas Gómez):** PIN `1234` *(Mostrador, apertura/cierre de caja y Copiloto IA)*
+- **Cajero 2 (Sofía Pérez):** PIN `4321` *(Operación simultánea multi-caja)*
+- **Encargado / Dueño (Martín Ruiz):** PIN `5678` *(Panel Encargado, anulaciones, tolerancia, historial e incidencias)*
 
 ### 4. Verificación y Tests Automatizados
 ```bash
-# Backend: verificación de tipos, compilación y 70 tests (dominio, aplicación, IA e integración HTTP)
+# Backend: verificación de tipos, compilación y 71 tests (dominio, aplicación, IA, rate-limit e integración HTTP)
 cd backend
 npm run typecheck
 npm run build
