@@ -54,29 +54,14 @@ flowchart TD
 
 ---
 
-## 3. Especificación y Wireframes de Pantallas Clave
+## 3. Especificación Visual de Pantallas Clave (Implementación Real)
 
 ### P1 · Login Rápido por PIN (`/login`)
 - **Actores:** `CAJERO` y `ENCARGADO`.
-- **Propósito:** Cambio de operador en mostrador en menos de 3 segundos sin escribir correos largos.
-- **Componentes:** Selector de operador activo (tarjetas grandes con nombre y rol) + teclado numérico de PIN (4–6 dígitos) + botón `Ingresar`.
+- **Propósito:** Cambio de operador en mostrador en menos de 3 segundos sin escribir correos largos (incluye acceso Demo en 1 clic cuando `VITE_MODO_DEMO=true`).
+- **Componentes:** Selector de operador activo (tarjetas grandes con nombre y rol) + teclado numérico táctil/físico de PIN (4–6 dígitos) + botón `Ingresar al Mostrador (Enter)`.
 
-```text
-┌────────────────────────────────────┐
-│  🧾 ArqueoCaja · Mostrador         │
-├────────────────────────────────────┤
-│  ¿Quién opera la caja?             │
-│  [ 👤 Lucas · Cajero    ] (activo) │
-│  [ ⭐ Martín · Encargado ]          │
-│                                    │
-│  Ingresá tu PIN                    │
-│        ●  ●  ●  ○                  │
-│   [ 1 ]    [ 2 ]    [ 3 ]          │
-│   [ 4 ]    [ 5 ]    [ 6 ]          │
-│   [ 7 ]    [ 8 ]    [ 9 ]          │
-│   [ ⌫ ]    [ 0 ]    [ ✓ ]          │
-└────────────────────────────────────┘
-```
+![P1 Login Rápido por PIN](./img/login-p1.png)
 
 ---
 
@@ -84,24 +69,7 @@ flowchart TD
 - **Actores:** `CAJERO` / `ENCARGADO` (cuando cubre una caja).
 - **Reglas visibles:** Permite elegir una **caja física libre** (`Caja #1`, `Caja #2`... mostrando en vivo cuáles están `LIBRES` y cuáles `OCUPADAS` con su cajero) y valida `fondo_inicial_efectivo >= 0` (`RN-06`) y doble unicidad (`RN-05`). Aclara explícitamente que el fondo inicial aplica solo a `EFECTIVO` (`RN-02`).
 
-```text
-┌────────────────────────────────────┐
-│  Abrir Turno de Caja               │
-│  Operador: Lucas (Cajero)          │
-├────────────────────────────────────┤
-│  Fondo inicial en EFECTIVO         │
-│  (dinero de cambio en cajón)       │
-│  ┌──────────────────────────────┐  │
-│  │  $  15.000,00                │  │
-│  └──────────────────────────────┘  │
-│  Atajos: [$0] [$10.000] [$20.000]  │
-│                                    │
-│  ℹ QR/Transferencia y Tarjeta      │
-│    inician automáticamente en $0   │
-│                                    │
-│  [     ▶ ABRIR TURNO DE CAJA    ]  │
-└────────────────────────────────────┘
-```
+![P2 Apertura de Caja Multi-Caja](./img/apertura-p2.png)
 
 ---
 
@@ -109,73 +77,19 @@ flowchart TD
 - **Actores:** `CAJERO` (operación completa en cualquier turno) y `ENCARGADO` (habilita acción `Anular` en cada fila y acceso a `Panel Encargado`).
 - **Propósito:** Pantalla principal durante toda la jornada. Combina subtotales en vivo por canal, carga rápida manual en 3 clics (izquierda), libro diario inmutable (derecha) y acceso directo al **Chat Copiloto IA 24/7** (`Ctrl+K`) que se despliega desde la derecha.
 
-![P3 Terminal de Mostrador actualizado en Figma](./img/mostrador-p3-figma.png)
-
-```text
-┌──────────────────────────────────────────────────────────────────────┐
-│  Terminal de Mostrador — Turno #14   [✨ Abrir Copiloto IA ←] [🔒 Cerrar]│
-├──────────────────────────────────────────────────────────────────────┤
-│  EFECTIVO EN CAJÓN       QR / TRANSFERENCIA       TARJETA            │
-│  $ 62.500,00             $ 48.200,00              $ 31.000,00        │
-│  (inc. $15k fondo)       (concil. exacta)         (concil. exacta)   │
-├─────────────────────────────────┬────────────────────────────────────┤
-│  CARGA RÁPIDA MANUAL (3 CLICS)  │  LIBRO DIARIO DEL TURNO (RN-01)    │
-│  [ + INGRESO (F1) ] [ - EGRESO ]│  19:14  Venta mostrador  +$12.500  │
-│  [Efectivo][QR/Transf][Tarjeta] │  19:02  Pago soda [IA]    -$8.500  │
-│  Monto:    [ $ 12.500,00  ARS ] │  18:54  Compra mesa 4    +$24.200  │
-│  Concepto: [ ________________ ] │  18:45  ~~Error~~ [ANULADO]        │
-│  [  Registrar Movimiento (↵)  ] │  18:20  Venta fiambre    +$31.000  │
-│                                 │                                    │
-│  ✨ ¿Dictar, leer ticket o      │                                    │
-│     soporte 24/7? Ctrl+K →      │                                    │
-└─────────────────────────────────┴────────────────────────────────────┘
-```
+![P3 Terminal de Mostrador](./img/mostrador-p3-figma.png)
 
 ---
 
 ### M1 · Panel Desplegable Chat Copiloto IA (Derecha → Izquierda · 24/7) — *Issues `#8`, `#9` y `#10`*
 - **Disparador:** Botón **`Abrir Copiloto IA ←`** en la barra superior de `P3` o atajo **`Ctrl+K`**. Disponible para **todos los turnos (mañana, tarde y noche)**.
-- **Comportamiento clave:** Se desliza de derecha a izquierda (`440px`) sobre el mostrador ligeramente atenuado sin tapar por completo el contexto de caja. Funciona como un chat conversacional natural donde el cajero escribe, dicta por micrófono (`🎤`) o adjunta foto de ticket (`📷`):
-  - **Cargas por voz/texto o comprobante (`#8`, `#9`):** La IA responde dentro del hilo con una **tarjeta borrador editable (`RN-09`)**, badge de confianza (`94%`) y botones **`Descartar`** / **`Confirmar`**. Nada impacta el libro diario sin confirmación humana.
+- **Comportamiento clave:** Se desliza de derecha a izquierda (`440px`) sobre el mostrador ligeramente atenuado sin tapar por completo el contexto de caja. Funciona como un chat conversacional natural donde el cajero escribe, dicta por micrófono (`🎤`) o adjunta/pega foto de ticket (`📷` / `Ctrl+V`):
+  - **Cargas por voz/texto o comprobante (`#8`, `#9`):** La IA responde dentro del hilo con una **tarjeta borrador editable (`RN-09`)**, badge de confianza, desglose multi-ítem/pagos mixtos y botones **`Descartar`** / **`Confirmar`**. Nada impacta el libro diario sin confirmación humana.
   - **Asistente Operativo de Turno 24/7 (`#10`):** Ante dudas operativas o fallas (ej. corte de POSNET, transferencia demorada o pre-auditoría de descuadre), guía paso a paso y ofrece una tarjeta inline de **`Parte de Incidencia`** lista para **`Guardar`** (`RN-10`).
 
-![M1 Panel Desplegable Chat Copiloto IA en Figma](./img/chat-copiloto-m1-figma.png)
+![M1 Panel Desplegable Chat Copiloto IA](./img/chat-copiloto-m1-figma.png)
 
-> 📌 **Nota de textos universales para implementación:** Al llevar `M1` y `P3` a código React, usar exclusivamente terminología universal 24/7: chip **`Soporte / Incidencia`** (en vez de *"Guardia noche"*), cabecera **`Copiloto IA · Operativo 24/7`** y tarjeta de ayuda en `P3` con *"consultar soporte de turno"*.
-
-```text
-╔══════════════════════════════════════════════╗
-║  ✨ Copiloto IA · Operativo 24/7         [✕] ║
-║  gemini-3.5-flash-lite · Solo sugiere (RN-09)    ║
-║  [🎤 Voz]  [📷 Leer ticket]  [🛡 Soporte]    ║
-╠══════════════════════════════════════════════╣
-║                  ┌─────────────────────────┐ ║
-║                  │ Salió 8500 en efectivo  │ ║
-║                  │ para el sodero          │ ║
-║                  └─────────────────────────┘ ║
-║ ┌──────────────────────────────────────────┐ ║
-║ │ Armé este borrador editable (RN-09): 94% │ ║
-║ │ ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐ │ ║
-║ │   EGRESO · EFECTIVO        $ 8.500,00    │ ║
-║ │ │ Concepto: Pago a proveedor de soda   │ │ ║
-║ │   [ Descartar ]      [ ✓ Confirmar ]     │ ║
-║ │ └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘ │ ║
-║ └──────────────────────────────────────────┘ ║
-║               ┌────────────────────────────┐ ║
-║               │ Se cortó el posnet con un  │ ║
-║               │ pago de $12.500, ¿qué hago?│ ║
-║               └────────────────────────────┘ ║
-║ ┌──────────────────────────────────────────┐ ║
-║ │ 1) Pedí captura del comprobante.         │ ║
-║ │ 2) Dejo listo el parte de incidencia:    │ ║
-║ │ ┌──────────────────────────────────────┐ │ ║
-║ │ │ Parte: POSNET · Turno #14  [Guardar] │ │ ║
-║ │ └──────────────────────────────────────┘ │ ║
-║ └──────────────────────────────────────────┘ ║
-╠══════════════════════════════════════════════╣
-║ [ Escribí al Copiloto IA...   ] [📷][🎤][➤] ║
-╚══════════════════════════════════════════════╝
-```
+> 📌 **Nota de implementación:** Tanto `M1` como `P3` utilizan terminología universal 24/7 (`Copiloto IA · Operativo 24/7` y chip `Soporte / Incidencia`).
 
 ---
 
@@ -183,45 +97,25 @@ flowchart TD
 - **Propósito:** Conciliación sin fricción. Los canales digitales se muestran pre-conciliados (`ajuste = $0,00`, `diferencia = $0,00` por `RN-03`). El operador solo cuenta el efectivo físico o confirma en 1 clic si coincide exactamente.
 - **Feedback en vivo:** Al tipear el efectivo contado, la tarjeta de resultado recalcula al instante `ajuste_redondeo` y `diferencia_real` aplicando el `multiplo_redondeo_efectivo` vigente (`RN-04`, `RN-07`).
 
-```text
-┌──────────────────────────────────────────────┐
-│  🔒 Arqueo y Cierre de Turno                 │
-│  Regla redondeo vigente: Múltiplo de $100    │
-├──────────────────────────────────────────────┤
-│  CANALES DIGITALES (Conciliación exacta)     │
-│  📱 QR / Transferencia   $ 48.200,00   ✓ OK  │
-│  💳 Tarjeta              $ 31.000,00   ✓ OK  │
-├──────────────────────────────────────────────┤
-│  EFECTIVO EN CAJÓN                           │
-│  Esperado (con $15.000 fondo):  $ 62.530,00  │
-│                                              │
-│  Efectivo físico contado:                    │
-│  [ $ 62.500,00 ]   [ ✓ Coincide exacto ]     │
-│                                              │
-│  ┌────────────────────────────────────────┐  │
-│  │ 🔵 AJUSTE POR REDONDEO COMERCIAL       │  │
-│  │ Redondeo absorbido: -$30,00 (regla $100)│ │
-│  │ Diferencia real de caja: $0,00 (Exacto)│  │
-│  └────────────────────────────────────────┘  │
-│                                              │
-│  Observaciones (opcional): [ _____________ ] │
-│  [ ⚠ CONFIRMAR CIERRE DEFINITIVO DEL TURNO ] │
-└──────────────────────────────────────────────┘
-```
+![P4 Arqueo y Cierre de Caja en 1 Clic](./img/cierre-p4.png)
 
 ---
 
-### P5 · Comprobante de Cierre (`/cierre/:idArqueo`) — *Issues `#6` y `#7`*
-- **Propósito:** Confirmar que el turno pasó a `CERRADO` (`RN-05`) y ofrecer el botón **`📋 Copiar resumen para WhatsApp`** con el desglose completo (fecha, operador, totales por método, redondeo aplicado, diferencia real e incidencias del turno).
+### P5 · Comprobante de Cierre (`/cierre/comprobante/:idArqueo`) — *Issues `#6` y `#7`*
+- **Propósito:** Confirmar que el turno pasó a `CERRADO` (`RN-05`) y ofrecer el botón **`📋 Copiar Resumen WhatsApp`** con el desglose completo (fecha, operador, totales por método, redondeo aplicado, diferencia real e incidencias del turno).
+
+![P5 Comprobante de Cierre y Resumen WhatsApp](./img/comprobante-p5.png)
 
 ---
 
-### P6 · Panel de Encargado (`/admin`) — *Issues `#5`, `#7` y `#10`*
+### P6 · Panel de Encargado (`/admin` y `/admin/historial`) — *Issues `#5`, `#7` y `#10`*
 - **Acceso:** Exclusivo rol `ENCARGADO` (`RN-08`; devuelve HTTP `403` a `CAJERO`).
-- **3 pestañas simples:**
-  1. **Historial de Cierres y Acumulado por Cajero:** Filtros por rango de fechas y operador, semáforo de diferencia por turno, **acumulado mensual de tolerancia/redondeo por cajero** *(control anti robo hormiga, `RN-04`)* y botón de copiar resumen.
-  2. **Incidencias de Turno (Asistente Operativo 24/7):** Listado de contingencias de todos los turnos con filtro `PENDIENTE` / `RESUELTA` y acción `✓ Marcar como resuelta` (registra `id_usuario_resolucion` y `fecha_hora_resolucion`, `RN-10`).
-  3. **Configuración de Tolerancia / Redondeo (`RF-09`):** Selector de margen (`$0 Estricto por defecto`, `$10`, `$100`, `$500` o valor personalizado `>= 0`) con aviso explícito: *"Este cambio aplica solo a cierres futuros; los cierres históricos conservan su regla original (`RN-04`)"*.
+- **Funcionalidades principales:**
+  1. **Cajas en Vivo y Configuración de Tolerancia (`RF-09`):** Monitoreo de terminales activas y selector de margen (`$0 Estricto por defecto`, `$10`, `$100`, `$500` o personalizado `>= 0`) aplicable solo a cierres futuros (`RN-04`).
+  2. **Historial de Cierres y Acumulado por Cajero:** Filtros por rango de fechas, operador, caja física y resultado; semáforo de diferencia por turno y **acumulado mensual de tolerancia/redondeo por cajero** *(control anti robo hormiga, `RN-04`)*.
+  3. **Incidencias de Turno (Asistente Operativo 24/7):** Listado de contingencias de todos los turnos con filtro `PENDIENTE` / `RESUELTA` y acción `✓ Marcar como resuelta` (`RN-10`).
+
+![P6 Panel de Encargado — Historial de Cierres y Acumulado Mensual](./img/panel-encargado-p6.png)
 
 ---
 
