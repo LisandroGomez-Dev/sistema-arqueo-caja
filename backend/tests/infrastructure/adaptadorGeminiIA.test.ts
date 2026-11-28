@@ -5,6 +5,7 @@ import {
   parsearRespuestaBorradorGemini,
   parsearRespuestaCargaGemini,
   parsearRespuestaComprobanteGemini,
+  parsearRespuestaDiagnosticoGemini,
 } from '../../src/infrastructure/ai/AdaptadorGeminiIA.js';
 
 describe('AdaptadorGeminiIA (Issue #8 · RN-02, RN-09, R2, R3)', () => {
@@ -385,5 +386,42 @@ describe('AdaptadorGeminiIA (Issue #8 · RN-02, RN-09, R2, R3)', () => {
     expect(borroso.borradorPrincipal.requiereRevision).toBe(true);
     expect(borroso.borradorPrincipal.esConfiable()).toBe(false);
     expect(borroso.metadatosComprobante).toBeNull();
+  });
+
+  it('parsea respuesta del Asistente Operativo 24/7 y degrada sin API key', async () => {
+    const diag = parsearRespuestaDiagnosticoGemini(
+      JSON.stringify({
+        respuesta_operativa:
+          'Pedí captura del débito y registrá el parte antes de cerrar.',
+        posibles_causas_descuadre: [
+          'Movimiento de $12500 en EFECTIVO con concepto "Transferencia Mesa 3".',
+        ],
+        borrador_incidencia: {
+          categoria_incidencia: 'POSNET',
+          detalle_incidencia:
+            'Corte intermitente de posnet en Caja #1 con cobro de $12.500.',
+        },
+      }),
+    );
+
+    expect(diag.esValido()).toBe(true);
+    expect(diag.posiblesCausasDescuadre).toHaveLength(1);
+    expect(diag.borradorIncidencia?.categoria_incidencia).toBe('POSNET');
+
+    const adaptador = new AdaptadorGeminiIA({ apiKey: '' });
+    await expect(
+      adaptador.asistirOperacion24x7({
+        consulta: 'Se cortó el posnet',
+        contextoTurno: {
+          numeroCaja: 1,
+          nombreComercio: 'ArqueoCaja',
+          operadorNombre: 'Cajero',
+          fondoInicialEfectivo: '15000.00',
+          multiploRedondeoEfectivo: '0.00',
+          subtotalesPorMetodo: [],
+          ultimosMovimientos: [],
+        },
+      }),
+    ).rejects.toThrow(CopilotoIANoDisponibleError);
   });
 });

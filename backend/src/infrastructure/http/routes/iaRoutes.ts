@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { CajaFacade } from '../../../application/facade/CajaFacade.js';
 import { autenticarJWT, requerirRol } from '../plugins/jwtAuth.js';
 import {
+  asistenteOperativoBodySchema,
   interpretarMovimientoBodySchema,
   leerComprobanteBodySchema,
 } from '../schemas/iaSchemas.js';
@@ -39,6 +40,22 @@ export async function iaRoutes(
         imagenBase64: body.imagen_base64,
         mimeType: body.mime_type,
         notaOpcional: body.nota_opcional,
+      });
+
+      return reply.status(200).send(resultado);
+    },
+  );
+
+  app.post(
+    '/ia/asistente-operativo',
+    { preHandler: preHandlerOperacion },
+    async (request, reply) => {
+      const body = asistenteOperativoBodySchema.parse(request.body);
+      const resultado = await cajaFacade.consultarAsistenteOperativoIA({
+        idTurno: body.id_turno,
+        idUsuario: request.user.id_usuario,
+        rolUsuario: request.user.rol_usuario,
+        consulta: body.consulta,
       });
 
       return reply.status(200).send(resultado);

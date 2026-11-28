@@ -230,3 +230,37 @@ export class CopilotoIANoDisponibleError extends DominioError {
     super(mensaje);
   }
 }
+
+/** Se lanza al registrar una incidencia con detalle vacío o menor al mínimo (RN-10). */
+export class DetalleIncidenciaObligatorioError extends DominioError {
+  readonly codigo = 'DETALLE_INCIDENCIA_OBLIGATORIO';
+  readonly statusHttp = 400;
+
+  constructor(
+    mensaje = 'Debés ingresar un detalle de al menos 5 caracteres para registrar el parte de incidencia (RN-10).',
+  ) {
+    super(mensaje);
+  }
+}
+
+/** Se lanza cuando el parte de incidencia solicitado no existe. */
+export class IncidenciaNoEncontradaError extends DominioError {
+  readonly codigo = 'INCIDENCIA_NO_ENCONTRADA';
+  readonly statusHttp = 404;
+
+  constructor(mensaje = 'El parte de incidencia solicitado no existe.') {
+    super(mensaje);
+  }
+}
+
+/** Se lanza al intentar resolver una incidencia que ya fue marcada RESUELTA (RN-10). */
+export class IncidenciaYaResueltaError extends DominioError {
+  readonly codigo = 'INCIDENCIA_YA_RESUELTA';
+  readonly statusHttp = 409;
+
+  constructor(
+    mensaje = 'Esta incidencia ya fue marcada como resuelta previamente (RN-10).',
+  ) {
+    super(mensaje);
+  }
+}

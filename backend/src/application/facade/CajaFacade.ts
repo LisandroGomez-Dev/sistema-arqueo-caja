@@ -11,10 +11,15 @@ import type {
   HistorialArqueosResultadoDTO,
 } from '../dto/ArqueoDTO.js';
 import type {
+  DiagnosticoGuardiaDTO,
   EntradaImagenComprobanteIA,
   EntradaTextoVozIA,
   InterpretarMovimientoResultadoDTO,
 } from '../dto/CopilotoDTO.js';
+import type {
+  IncidenciaDTO,
+  ListarIncidenciasResultadoDTO,
+} from '../dto/IncidenciaDTO.js';
 import {
   mapearConfiguracionCajaDTO,
   type ConfiguracionCajaDTO,
@@ -34,6 +39,7 @@ import type { ArqueoRepositoryPort } from '../ports/out/ArqueoRepositoryPort.js'
 import type { CajaRepositoryPort } from '../ports/out/CajaRepositoryPort.js';
 import type { ConfiguracionRepositoryPort } from '../ports/out/ConfiguracionRepositoryPort.js';
 import type { CopilotoIA } from '../ports/out/CopilotoIA.js';
+import type { IncidenciaRepositoryPort } from '../ports/out/IncidenciaRepositoryPort.js';
 import type { MetodoPagoRepositoryPort } from '../ports/out/MetodoPagoRepositoryPort.js';
 import type { MovimientoRepositoryPort } from '../ports/out/MovimientoRepositoryPort.js';
 import type { PinHasherPort } from '../ports/out/PinHasherPort.js';
@@ -57,15 +63,31 @@ import {
   ConfigurarRedondeoUseCase,
   type ConfigurarRedondeoInput,
 } from '../use-cases/ConfigurarRedondeoUseCase.js';
+import {
+  AsistirOperativoIAUseCase,
+  type AsistirOperativoInput,
+} from '../use-cases/AsistirOperativoIAUseCase.js';
 import { InterpretarCargaIAUseCase } from '../use-cases/InterpretarCargaIAUseCase.js';
 import { LeerComprobanteIAUseCase } from '../use-cases/LeerComprobanteIAUseCase.js';
+import {
+  ListarIncidenciasUseCase,
+  type ListarIncidenciasInput,
+} from '../use-cases/ListarIncidenciasUseCase.js';
 import { ListarMovimientosTurnoUseCase } from '../use-cases/ListarMovimientosTurnoUseCase.js';
 import { ObtenerTurnoActivoUseCase } from '../use-cases/ObtenerTurnoActivoUseCase.js';
 import { ObtenerTurnoPorIdUseCase } from '../use-cases/ObtenerTurnoPorIdUseCase.js';
 import {
+  RegistrarIncidenciaTurnoUseCase,
+  type RegistrarIncidenciaTurnoInput,
+} from '../use-cases/RegistrarIncidenciaTurnoUseCase.js';
+import {
   RegistrarMovimientoUseCase,
   type RegistrarMovimientoInput,
 } from '../use-cases/RegistrarMovimientoUseCase.js';
+import {
+  ResolverIncidenciaUseCase,
+  type ResolverIncidenciaInput,
+} from '../use-cases/ResolverIncidenciaUseCase.js';
 
 export interface CajaFacadeDependencies {
   turnoRepo: TurnoRepositoryPort;
@@ -75,6 +97,7 @@ export interface CajaFacadeDependencies {
   metodoPagoRepo: MetodoPagoRepositoryPort;
   movimientoRepo: MovimientoRepositoryPort;
   arqueoRepo: ArqueoRepositoryPort;
+  incidenciaRepo: IncidenciaRepositoryPort;
   copilotoIA: CopilotoIA;
   pinHasher: PinHasherPort;
 }
@@ -100,6 +123,10 @@ export class CajaFacade {
   private readonly consultarHistorialArqueosUC: ConsultarHistorialArqueosUseCase;
   private readonly interpretarCargaIAUC: InterpretarCargaIAUseCase;
   private readonly leerComprobanteIAUC: LeerComprobanteIAUseCase;
+  private readonly asistirOperativoIAUC: AsistirOperativoIAUseCase;
+  private readonly registrarIncidenciaTurnoUC: RegistrarIncidenciaTurnoUseCase;
+  private readonly listarIncidenciasUC: ListarIncidenciasUseCase;
+  private readonly resolverIncidenciaUC: ResolverIncidenciaUseCase;
 
   constructor(deps: CajaFacadeDependencies) {
     this.turnoRepo = deps.turnoRepo;
@@ -142,6 +169,21 @@ export class CajaFacade {
     );
     this.interpretarCargaIAUC = new InterpretarCargaIAUseCase(deps.copilotoIA);
     this.leerComprobanteIAUC = new LeerComprobanteIAUseCase(deps.copilotoIA);
+    this.asistirOperativoIAUC = new AsistirOperativoIAUseCase(
+      deps.turnoRepo,
+      deps.movimientoRepo,
+      deps.copilotoIA,
+    );
+    this.registrarIncidenciaTurnoUC = new RegistrarIncidenciaTurnoUseCase(
+      deps.turnoRepo,
+      deps.incidenciaRepo,
+    );
+    this.listarIncidenciasUC = new ListarIncidenciasUseCase(
+      deps.incidenciaRepo,
+    );
+    this.resolverIncidenciaUC = new ResolverIncidenciaUseCase(
+      deps.incidenciaRepo,
+    );
   }
 
   async listarOperadoresActivos(): Promise<OperadorPublicoDTO[]> {
@@ -288,5 +330,29 @@ export class CajaFacade {
     entrada: EntradaImagenComprobanteIA,
   ): Promise<InterpretarMovimientoResultadoDTO> {
     return this.leerComprobanteIAUC.ejecutar(entrada);
+  }
+
+  async consultarAsistenteOperativoIA(
+    input: AsistirOperativoInput,
+  ): Promise<DiagnosticoGuardiaDTO> {
+    return this.asistirOperativoIAUC.ejecutar(input);
+  }
+
+  async registrarIncidenciaTurno(
+    input: RegistrarIncidenciaTurnoInput,
+  ): Promise<IncidenciaDTO> {
+    return this.registrarIncidenciaTurnoUC.ejecutar(input);
+  }
+
+  async listarIncidencias(
+    input: ListarIncidenciasInput,
+  ): Promise<ListarIncidenciasResultadoDTO> {
+    return this.listarIncidenciasUC.ejecutar(input);
+  }
+
+  async resolverIncidencia(
+    input: ResolverIncidenciaInput,
+  ): Promise<IncidenciaDTO> {
+    return this.resolverIncidenciaUC.ejecutar(input);
   }
 }

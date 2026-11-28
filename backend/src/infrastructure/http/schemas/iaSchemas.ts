@@ -57,3 +57,23 @@ export const leerComprobanteBodySchema = z.object({
 });
 
 export type LeerComprobanteBody = z.infer<typeof leerComprobanteBodySchema>;
+
+export const asistenteOperativoBodySchema = z.object({
+  id_turno: z
+    .string({
+      required_error: 'El identificador de turno es obligatorio.',
+    })
+    .trim()
+    .min(1, 'El identificador de turno es obligatorio.'),
+  consulta: z
+    .string({
+      required_error: 'Escribí tu consulta operativa o inconveniente.',
+    })
+    .trim()
+    .min(3, 'Describí el inconveniente en al menos 3 caracteres.')
+    .max(1500, 'La consulta no puede superar los 1500 caracteres.'),
+});
+
+export type AsistenteOperativoBody = z.infer<
+  typeof asistenteOperativoBodySchema
+>;

@@ -1,3 +1,4 @@
+import type { CategoriaIncidencia } from '../../domain/entities/IncidenciaTurno.js';
 import type { CodigoMetodoPago } from '../../domain/entities/MetodoPago.js';
 import type { TipoMovimiento } from '../../domain/entities/MovimientoCaja.js';
 import { Dinero } from '../../domain/value-objects/Dinero.js';
@@ -12,6 +13,82 @@ export interface EntradaImagenComprobanteIA {
   imagenBase64: string;
   mimeType: string;
   notaOpcional?: string;
+}
+
+export interface ContextoTurnoAsistenteIA {
+  numeroCaja: number;
+  nombreComercio: string;
+  operadorNombre: string;
+  fondoInicialEfectivo: string;
+  multiploRedondeoEfectivo: string;
+  subtotalesPorMetodo: Array<{
+    codigoMetodo: string;
+    montoEsperado: string;
+  }>;
+  ultimosMovimientos: Array<{
+    tipoMovimiento: TipoMovimiento;
+    codigoMetodoPago: string;
+    montoOperacion: string;
+    conceptoDescripcion: string | null;
+    origenCarga: string;
+    estadoMovimiento: string;
+    fechaHoraRegistro: string;
+  }>;
+}
+
+export interface EntradaAsistenteOperativoIA {
+  consulta: string;
+  contextoTurno: ContextoTurnoAsistenteIA;
+}
+
+export interface BorradorIncidenciaIADTO {
+  categoria_incidencia: CategoriaIncidencia;
+  detalle_incidencia: string;
+}
+
+export interface DiagnosticoGuardiaDTO {
+  respuesta_operativa: string;
+  posibles_causas_descuadre: string[];
+  borrador_incidencia: BorradorIncidenciaIADTO | null;
+}
+
+/**
+ * DTO devuelto por el Asistente Operativo 24/7 (Issue #10 · RF-08, RN-09, RN-10).
+ * Solo lectura y orientación; la incidencia solo se persiste si el operador confirma.
+ */
+export class DiagnosticoGuardia {
+  readonly respuestaOperativa: string;
+  readonly posiblesCausasDescuadre: string[];
+  readonly borradorIncidencia: BorradorIncidenciaIADTO | null;
+
+  constructor(props: {
+    respuestaOperativa: string;
+    posiblesCausasDescuadre?: string[];
+    borradorIncidencia?: BorradorIncidenciaIADTO | null;
+  }) {
+    this.respuestaOperativa = props.respuestaOperativa.trim();
+    this.posiblesCausasDescuadre = (props.posiblesCausasDescuadre ?? [])
+      .map((c) => c.trim())
+      .filter(Boolean);
+    this.borradorIncidencia = props.borradorIncidencia
+      ? {
+          categoria_incidencia: props.borradorIncidencia.categoria_incidencia,
+          detalle_incidencia: props.borradorIncidencia.detalle_incidencia.trim(),
+        }
+      : null;
+  }
+
+  esValido(): boolean {
+    return this.respuestaOperativa.length > 0;
+  }
+
+  aDTO(): DiagnosticoGuardiaDTO {
+    return {
+      respuesta_operativa: this.respuestaOperativa,
+      posibles_causas_descuadre: this.posiblesCausasDescuadre,
+      borrador_incidencia: this.borradorIncidencia,
+    };
+  }
 }
 
 export interface MetadatosComprobanteIADTO {

@@ -1,4 +1,6 @@
 import type {
+  DiagnosticoGuardia,
+  EntradaAsistenteOperativoIA,
   EntradaImagenComprobanteIA,
   EntradaTextoVozIA,
   PropuestaCargaIA,
@@ -10,4 +12,7 @@ import type {
 export interface CopilotoIA {
   interpretarTextoOVoz(entrada: EntradaTextoVozIA): Promise<PropuestaCargaIA>;
   leerComprobante(entrada: EntradaImagenComprobanteIA): Promise<PropuestaCargaIA>;
+  asistirOperacion24x7(
+    entrada: EntradaAsistenteOperativoIA,
+  ): Promise<DiagnosticoGuardia>;
 }

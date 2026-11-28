@@ -8,6 +8,7 @@ import { prisma } from './infrastructure/persistence/prismaClient.js';
 import { PrismaArqueoRepository } from './infrastructure/persistence/PrismaArqueoRepository.js';
 import { PrismaCajaRepository } from './infrastructure/persistence/PrismaCajaRepository.js';
 import { PrismaConfiguracionRepository } from './infrastructure/persistence/PrismaConfiguracionRepository.js';
+import { PrismaIncidenciaRepository } from './infrastructure/persistence/PrismaIncidenciaRepository.js';
 import { PrismaMetodoPagoRepository } from './infrastructure/persistence/PrismaMetodoPagoRepository.js';
 import { PrismaMovimientoRepository } from './infrastructure/persistence/PrismaMovimientoRepository.js';
 import { PrismaTurnoRepository } from './infrastructure/persistence/PrismaTurnoRepository.js';
@@ -54,6 +55,7 @@ async function start(): Promise<void> {
     metodoPagoRepo: new PrismaMetodoPagoRepository(catalogo),
     movimientoRepo: new PrismaMovimientoRepository(prisma, catalogo),
     arqueoRepo: new PrismaArqueoRepository(prisma, catalogo),
+    incidenciaRepo: new PrismaIncidenciaRepository(prisma, catalogo),
     copilotoIA: new AdaptadorGeminiIA({
       apiKey: process.env.GEMINI_API_KEY,
       modelo: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',

@@ -9,6 +9,7 @@ import { authRoutes } from './routes/authRoutes.js';
 import { configuracionRoutes } from './routes/configuracionRoutes.js';
 import { healthRoutes } from './routes/healthRoutes.js';
 import { iaRoutes } from './routes/iaRoutes.js';
+import { incidenciaRoutes } from './routes/incidenciaRoutes.js';
 import { turnoRoutes } from './routes/turnoRoutes.js';
 
 export interface BuildAppOptions {
@@ -71,6 +72,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       await turnoRoutes(api, options.cajaFacade);
       await configuracionRoutes(api, options.cajaFacade);
       await iaRoutes(api, options.cajaFacade);
+      await incidenciaRoutes(api, options.cajaFacade);
     },
     { prefix: '/api/v1' },
   );

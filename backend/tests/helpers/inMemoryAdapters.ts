@@ -2,10 +2,13 @@ import bcrypt from 'bcryptjs';
 import type { ArqueoCierreDTO } from '../../src/application/dto/ArqueoDTO.js';
 import {
   construirPropuestaCargaDeterministica,
+  DiagnosticoGuardia,
+  type EntradaAsistenteOperativoIA,
   type EntradaImagenComprobanteIA,
   type EntradaTextoVozIA,
   type PropuestaCargaIA,
 } from '../../src/application/dto/CopilotoDTO.js';
+import type { IncidenciaDTO } from '../../src/application/dto/IncidenciaDTO.js';
 import type { MovimientoDTO } from '../../src/application/dto/MovimientoDTO.js';
 import type {
   CajaConEstadoDTO,
@@ -20,6 +23,10 @@ import type {
 import type { CajaRepositoryPort } from '../../src/application/ports/out/CajaRepositoryPort.js';
 import type { ConfiguracionRepositoryPort } from '../../src/application/ports/out/ConfiguracionRepositoryPort.js';
 import type { CopilotoIA } from '../../src/application/ports/out/CopilotoIA.js';
+import type {
+  FiltroListarIncidencias,
+  IncidenciaRepositoryPort,
+} from '../../src/application/ports/out/IncidenciaRepositoryPort.js';
 import type { MetodoPagoRepositoryPort } from '../../src/application/ports/out/MetodoPagoRepositoryPort.js';
 import type { MovimientoRepositoryPort } from '../../src/application/ports/out/MovimientoRepositoryPort.js';
 import type { PinHasherPort } from '../../src/application/ports/out/PinHasherPort.js';
@@ -31,6 +38,7 @@ import type {
 import type { ArqueoCierre } from '../../src/domain/entities/ArqueoCierre.js';
 import { Caja } from '../../src/domain/entities/Caja.js';
 import { ConfiguracionCaja } from '../../src/domain/entities/ConfiguracionCaja.js';
+import type { IncidenciaTurno } from '../../src/domain/entities/IncidenciaTurno.js';
 import { MetodoPago } from '../../src/domain/entities/MetodoPago.js';
 import type { MovimientoCaja } from '../../src/domain/entities/MovimientoCaja.js';
 import type { TurnoCaja } from '../../src/domain/entities/TurnoCaja.js';
@@ -699,6 +707,173 @@ export class InMemoryCopilotoIA implements CopilotoIA {
       },
     });
   }
+
+  async asistirOperacion24x7(
+    entrada: EntradaAsistenteOperativoIA,
+  ): Promise<DiagnosticoGuardia> {
+    if (this.simularError503) {
+      throw new CopilotoIANoDisponibleError();
+    }
+
+    const consulta = entrada.consulta.toLowerCase();
+    const causas: string[] = [];
+
+    for (const mov of entrada.contextoTurno.ultimosMovimientos) {
+      const concepto = (mov.conceptoDescripcion ?? '').toLowerCase();
+      if (
+        mov.codigoMetodoPago === 'EFECTIVO' &&
+        /transferencia|qr|mercado pago|\bmp\b/.test(concepto)
+      ) {
+        causas.push(
+          `Movimiento de $${mov.montoOperacion} cargado en EFECTIVO con concepto "${mov.conceptoDescripcion}".`,
+        );
+      }
+    }
+
+    if (/descuadre|falta|sobra|diferencia/.test(consulta)) {
+      return new DiagnosticoGuardia({
+        respuestaOperativa:
+          causas.length > 0
+            ? 'Revisé los movimientos del turno y encontré posibles inconsistencias de método de pago que explican el descuadre.'
+            : 'Revisá los totales por método y registrá un Parte de Incidencia si la diferencia persiste.',
+        posiblesCausasDescuadre: causas,
+        borradorIncidencia: {
+          categoria_incidencia: 'DESCUADRE',
+          detalle_incidencia: `Descuadre reportado en Caja #${entrada.contextoTurno.numeroCaja}: ${entrada.consulta.trim()}`,
+        },
+      });
+    }
+
+    if (/posnet|tarjeta|d[eé]bito|cr[eé]dito/.test(consulta)) {
+      return new DiagnosticoGuardia({
+        respuestaOperativa:
+          '1) Pedí captura o foto del comprobante bancario al cliente.\n2) No dupliques el cobro en caja hasta verificar acreditación.\n3) Guardá este Parte de Incidencia para que Administración concilie al cierre.',
+        posiblesCausasDescuadre: causas,
+        borradorIncidencia: {
+          categoria_incidencia: 'POSNET',
+          detalle_incidencia: `Falla de posnet reportada en Caja #${entrada.contextoTurno.numeroCaja}: ${entrada.consulta.trim()}`,
+        },
+      });
+    }
+
+    if (/qr|transferencia|mercado pago|demor/.test(consulta)) {
+      return new DiagnosticoGuardia({
+        respuestaOperativa:
+          '1) Solicitá el número de operación/COELSA del comprobante.\n2) Dejá constancia en el Parte de Incidencia antes de cerrar el turno.',
+        posiblesCausasDescuadre: causas,
+        borradorIncidencia: {
+          categoria_incidencia: 'QR_PENDIENTE',
+          detalle_incidencia: `Transferencia QR pendiente en Caja #${entrada.contextoTurno.numeroCaja}: ${entrada.consulta.trim()}`,
+        },
+      });
+    }
+
+    return new DiagnosticoGuardia({
+      respuestaOperativa:
+        causas.length > 0
+          ? 'Revisé los movimientos del turno y encontré posibles inconsistencias de método de pago que explican el descuadre.'
+          : 'Revisá los totales por método y registrá un Parte de Incidencia si la diferencia persiste.',
+      posiblesCausasDescuadre: causas,
+      borradorIncidencia: {
+        categoria_incidencia: 'DESCUADRE',
+        detalle_incidencia: `Descuadre o consulta operativa en Caja #${entrada.contextoTurno.numeroCaja}: ${entrada.consulta.trim()}`,
+      },
+    });
+  }
+}
+
+export class InMemoryIncidenciaRepository implements IncidenciaRepositoryPort {
+  readonly incidencias: IncidenciaTurno[] = [];
+
+  constructor(
+    private readonly turnoRepo: InMemoryTurnoRepository,
+    private readonly usuarioRepo: InMemoryUsuarioRepository,
+    private readonly cajaRepo: InMemoryCajaRepository,
+  ) {}
+
+  private async mapearDTO(inc: IncidenciaTurno): Promise<IncidenciaDTO> {
+    const turno = await this.turnoRepo.buscarPorId(inc.idTurno);
+    const caja = turno ? await this.cajaRepo.buscarPorId(turno.idCaja) : null;
+    const usuarioRep = await this.usuarioRepo.buscarPorId(inc.idUsuarioReporte);
+    const idRes = inc.getIdUsuarioResolucion();
+    const usuarioRes = idRes ? await this.usuarioRepo.buscarPorId(idRes) : null;
+
+    return {
+      id_incidencia: inc.idIncidencia,
+      id_turno: inc.idTurno,
+      caja: caja
+        ? {
+            id_caja: caja.idCaja,
+            numero_caja: caja.numeroCaja,
+            nombre_caja: caja.nombreCaja,
+          }
+        : {
+            id_caja: turno?.idCaja ?? 'caja-1',
+            numero_caja: 1,
+            nombre_caja: 'Caja 1',
+          },
+      categoria_incidencia: inc.categoriaIncidencia,
+      detalle_incidencia: inc.detalleIncidencia,
+      estado_incidencia: inc.getEstado(),
+      fecha_hora_reporte: inc.fechaHoraReporte.toISOString(),
+      fecha_hora_resolucion: inc.getFechaHoraResolucion()?.toISOString() ?? null,
+      usuario_reporte: {
+        id_usuario: inc.idUsuarioReporte,
+        nombre_completo: usuarioRep?.nombreCompleto ?? 'Operador',
+        rol_usuario: usuarioRep?.rolUsuario ?? 'CAJERO',
+      },
+      usuario_resolucion: usuarioRes
+        ? {
+            id_usuario: usuarioRes.idUsuario,
+            nombre_completo: usuarioRes.nombreCompleto,
+            rol_usuario: usuarioRes.rolUsuario,
+          }
+        : null,
+    };
+  }
+
+  async guardarNueva(incidencia: IncidenciaTurno): Promise<IncidenciaDTO> {
+    this.incidencias.push(incidencia);
+    return this.mapearDTO(incidencia);
+  }
+
+  async buscarPorId(idIncidencia: string): Promise<IncidenciaTurno | null> {
+    return (
+      this.incidencias.find((i) => i.idIncidencia === idIncidencia) ?? null
+    );
+  }
+
+  async marcarResuelta(incidencia: IncidenciaTurno): Promise<IncidenciaDTO> {
+    return this.mapearDTO(incidencia);
+  }
+
+  async listar(filtro: FiltroListarIncidencias): Promise<IncidenciaDTO[]> {
+    const filtradas = this.incidencias
+      .filter((i) => {
+        if (filtro.idTurno && i.idTurno !== filtro.idTurno) return false;
+        if (
+          filtro.estadoIncidencia &&
+          i.getEstado() !== filtro.estadoIncidencia
+        ) {
+          return false;
+        }
+        if (
+          filtro.categoriaIncidencia &&
+          i.categoriaIncidencia !== filtro.categoriaIncidencia
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.getEstado() !== b.getEstado()) {
+          return a.getEstado() === 'PENDIENTE' ? -1 : 1;
+        }
+        return b.fechaHoraReporte.getTime() - a.fechaHoraReporte.getTime();
+      });
+
+    return Promise.all(filtradas.map((i) => this.mapearDTO(i)));
+  }
 }
 
 export function crearContextoEnMemoria() {
@@ -724,6 +899,11 @@ export function crearContextoEnMemoria() {
     cajaRepo,
     configRepo,
   );
+  const incidenciaRepo = new InMemoryIncidenciaRepository(
+    turnoRepo,
+    usuarioRepo,
+    cajaRepo,
+  );
   const copilotoIA = new InMemoryCopilotoIA();
   const pinHasher = new InMemoryPinHasher();
 
@@ -735,6 +915,7 @@ export function crearContextoEnMemoria() {
     movimientoRepo,
     turnoRepo,
     arqueoRepo,
+    incidenciaRepo,
     copilotoIA,
     pinHasher,
   };

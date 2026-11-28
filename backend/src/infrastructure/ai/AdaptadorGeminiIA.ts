@@ -2,7 +2,9 @@ import { GoogleGenAI, Type, type Schema } from '@google/genai';
 import { z } from 'zod';
 import {
   construirPropuestaCargaDeterministica,
+  DiagnosticoGuardia,
   type BorradorMovimiento,
+  type EntradaAsistenteOperativoIA,
   type EntradaImagenComprobanteIA,
   type EntradaTextoVozIA,
   type PropuestaCargaIA,
@@ -251,6 +253,80 @@ const respuestaGeminiComprobanteSchema = respuestaGeminiBorradorSchema.extend({
   metadatos_comprobante: metadatosComprobanteGeminiSchema,
 });
 
+const SYSTEM_INSTRUCTION_ASISTENTE_24X7 = `Sos el Asistente Operativo 24/7 de un comercio argentino de mostrador (disponible en cualquier turno: mañana, tarde o noche).
+Tu única función es asesorar en modo SOLO LECTURA al cajero/operador ante fallas operativas (corte de posnet, transferencia QR pendiente/demorada, caída de red), detectar posibles causas de descuadre analizando los movimientos del turno provistos en el contexto y, cuando corresponda una constancia formal, sugerir un borrador editable de Parte de Incidencia (RN-10).
+
+Reglas estrictas:
+1. Idioma: español rioplatense, claro, práctico y accionable en pasos numerados breves.
+2. Nunca modifiques saldos ni prometas que registraste algo en la caja o en la base de datos: dejá claro que el operador decide si guarda el Parte de Incidencia.
+3. Si el usuario pregunta por un descuadre o diferencia de caja, revisá los movimientos enviados (especialmente conceptos que mencionen transferencia/QR pero estén cargados como EFECTIVO o viceversa, montos repetidos seguidos o egresos sospechosos) e informá hallazgos concretos en "posibles_causas_descuadre". Si no hay indicios en los movimientos, devolvé [].
+4. Categorías válidas para borrador_incidencia:
+   - POSNET: fallas de posnet/tarjeta, débitos sin cupón, cortes de terminal.
+   - QR_PENDIENTE: transferencia no acreditada, demora de Mercado Pago/banco, comprobante pendiente.
+   - DESCUADRE: sobrante o faltante detectado al revisar el turno.
+   - SISTEMA: caída de internet, corte de luz, error de tickeadora/sistema.
+   - OTRO: cualquier otro incidente operativo relevante.
+5. Si es una consulta informativa simple que no requiere abrir incidencia (o es muy ambigua), podés devolver borrador_incidencia: null; ante fallas reales de cobro, descuadres o reclamos de clientes, SIEMPRE proponé un borrador_incidencia completo y claro (>= 15 caracteres).`;
+
+const DIAGNOSTICO_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    respuesta_operativa: { type: Type.STRING },
+    posibles_causas_descuadre: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    borrador_incidencia: {
+      type: Type.OBJECT,
+      nullable: true,
+      properties: {
+        categoria_incidencia: {
+          type: Type.STRING,
+          enum: ['POSNET', 'QR_PENDIENTE', 'DESCUADRE', 'SISTEMA', 'OTRO'],
+        },
+        detalle_incidencia: { type: Type.STRING },
+      },
+      required: ['categoria_incidencia', 'detalle_incidencia'],
+    },
+  },
+  required: [
+    'respuesta_operativa',
+    'posibles_causas_descuadre',
+    'borrador_incidencia',
+  ],
+};
+
+const respuestaGeminiDiagnosticoSchema = z.object({
+  respuesta_operativa: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000),
+  posibles_causas_descuadre: z
+    .array(z.string().trim().max(300))
+    .max(10)
+    .optional()
+    .default([]),
+  borrador_incidencia: z
+    .object({
+      categoria_incidencia: z.enum([
+        'POSNET',
+        'QR_PENDIENTE',
+        'DESCUADRE',
+        'SISTEMA',
+        'OTRO',
+      ]),
+      detalle_incidencia: z
+        .string()
+        .trim()
+        .min(5)
+        .max(1500),
+    })
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
+});
+
 export const DEFAULT_MODELO_GEMINI = 'gemini-3.5-flash-lite';
 export const DEFAULT_MODELO_FALLBACK_GEMINI = 'gemini-3.1-flash-lite';
 
@@ -335,6 +411,24 @@ export function parsearRespuestaComprobanteGemini(
   });
 }
 
+export function parsearRespuestaDiagnosticoGemini(
+  rawText: string,
+): DiagnosticoGuardia {
+  const limpio = limpiarJsonMarkdown(rawText);
+  if (!limpio) {
+    throw new Error('Respuesta vacía de Gemini API.');
+  }
+
+  const parsedJson = JSON.parse(limpio) as unknown;
+  const validado = respuestaGeminiDiagnosticoSchema.parse(parsedJson);
+
+  return new DiagnosticoGuardia({
+    respuestaOperativa: validado.respuesta_operativa,
+    posiblesCausasDescuadre: validado.posibles_causas_descuadre,
+    borradorIncidencia: validado.borrador_incidencia,
+  });
+}
+
 /**
  * Helper de compatibilidad que devuelve el borrador principal validado.
  */
@@ -370,14 +464,14 @@ export class AdaptadorGeminiIA implements CopilotoIA {
     this.timeoutMs = options.timeoutMs ?? 8000;
   }
 
-  private async invocarModelo(
+  private async invocarModelo<T>(
     modelo: string,
     parts: GeminiPart[],
     systemInstruction: string,
     responseSchema: Schema,
-    parser: (rawText: string) => PropuestaCargaIA,
+    parser: (rawText: string) => T,
     budgetMs: number,
-  ): Promise<PropuestaCargaIA> {
+  ): Promise<T> {
     if (!this.ai) {
       throw new CopilotoIANoDisponibleError(
         'Falta configurar GEMINI_API_KEY en el servidor. Usá la carga rápida manual.',
@@ -406,12 +500,12 @@ export class AdaptadorGeminiIA implements CopilotoIA {
     }
   }
 
-  private async invocarConFallback(
+  private async invocarConFallback<T>(
     parts: GeminiPart[],
     systemInstruction: string,
     responseSchema: Schema,
-    parser: (rawText: string) => PropuestaCargaIA,
-  ): Promise<PropuestaCargaIA> {
+    parser: (rawText: string) => T,
+  ): Promise<T> {
     if (!this.ai) {
       throw new CopilotoIANoDisponibleError(
         'Falta configurar GEMINI_API_KEY en el servidor. Usá la carga rápida manual.',
@@ -525,6 +619,39 @@ export class AdaptadorGeminiIA implements CopilotoIA {
       SYSTEM_INSTRUCTION_COMPROBANTE,
       COMPROBANTE_RESPONSE_SCHEMA,
       parsearRespuestaComprobanteGemini,
+    );
+  }
+
+  async asistirOperacion24x7(
+    entrada: EntradaAsistenteOperativoIA,
+  ): Promise<DiagnosticoGuardia> {
+    const ctx = entrada.contextoTurno;
+    const resumenSubtotales = ctx.subtotalesPorMetodo
+      .map((s) => `${s.codigoMetodo}: $${s.montoEsperado}`)
+      .join(' | ');
+    const resumenMovs =
+      ctx.ultimosMovimientos.length === 0
+        ? 'Sin movimientos registrados todavía.'
+        : ctx.ultimosMovimientos
+            .map(
+              (m, idx) =>
+                `${idx + 1}. [${m.estadoMovimiento}] ${m.tipoMovimiento} ${m.codigoMetodoPago} $${m.montoOperacion} (${m.origenCarga}) - "${m.conceptoDescripcion ?? 'Sin concepto'}"`,
+            )
+            .join('\n');
+
+    const prompt = [
+      `Comercio: ${ctx.nombreComercio} · Caja #${ctx.numeroCaja} · Operador: ${ctx.operadorNombre}`,
+      `Fondo inicial efectivo: $${ctx.fondoInicialEfectivo} · Tolerancia redondeo: $${ctx.multiploRedondeoEfectivo}`,
+      `Saldos esperados actuales: ${resumenSubtotales}`,
+      `Últimos movimientos del turno (solo lectura):\n${resumenMovs}`,
+      `Consulta del operador: "${entrada.consulta.trim()}"`,
+    ].join('\n\n');
+
+    return this.invocarConFallback(
+      [{ text: prompt }],
+      SYSTEM_INSTRUCTION_ASISTENTE_24X7,
+      DIAGNOSTICO_RESPONSE_SCHEMA,
+      parsearRespuestaDiagnosticoGemini,
     );
   }
 }
