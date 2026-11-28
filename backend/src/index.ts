@@ -1,11 +1,14 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRuntimeApp } from './createApp.js';
 
-// Entrypoint oficial de Fastify para Vercel Functions / Vercel Services
+// Entrypoint serverless oficial para Vercel Functions / Services:
+// evita bindear puertos TCP con app.listen y despacha cada request directo a Fastify.
 const { app } = createRuntimeApp();
 
-const port = Number(process.env.PORT ?? 3000);
-void app.listen({ port, host: '0.0.0.0' }).catch((error) => {
-  app.log.error(error);
-});
-
-export default app;
+export default async function handler(
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  await app.ready();
+  app.server.emit('request', req, res);
+}
