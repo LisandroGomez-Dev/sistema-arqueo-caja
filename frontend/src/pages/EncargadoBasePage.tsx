@@ -16,6 +16,7 @@ import { ConfiguracionRedondeoCard } from '../components/ConfiguracionRedondeoCa
 import { useAuth } from '../context/AuthContext';
 import { formatearHoraArgentina, formatearPesos } from '../lib/formatMoney';
 import {
+  obtenerIncidenciasEncargado,
   obtenerTurnosActivosEnCache,
   obtenerTurnosActivosEncargado,
   type CajaConEstado,
@@ -33,15 +34,24 @@ export function EncargadoBasePage() {
   );
   const [cargando, setCargando] = useState(!cacheInicial);
   const [actualizando, setActualizando] = useState(false);
+  const [incidenciasPendientes, setIncidenciasPendientes] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
 
   const cargarTablero = useCallback(async (esManual = false) => {
     if (esManual) setActualizando(true);
     setError(null);
     try {
-      const data = await obtenerTurnosActivosEncargado();
+      const [data, incData] = await Promise.all([
+        obtenerTurnosActivosEncargado(),
+        obtenerIncidenciasEncargado({ estado_incidencia: 'PENDIENTE' }).catch(
+          () => null,
+        ),
+      ]);
       setTurnos(data.turnos);
       setCajas(data.cajas);
+      if (incData) {
+        setIncidenciasPendientes(incData.resumen.pendientes);
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -233,22 +243,36 @@ export function EncargadoBasePage() {
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Historial de Cierres y Acumulados (RF-05)
+                    Historial de Cierres e Incidencias (RF-05, RN-10)
                   </h3>
                 </div>
-                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                  Activo
-                </span>
+                {incidenciasPendientes > 0 ? (
+                  <span className="rounded-full bg-amber-100 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                    {incidenciasPendientes}{' '}
+                    {incidenciasPendientes === 1
+                      ? 'incidencia pendiente'
+                      : 'incidencias pendientes'}
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    Activo
+                  </span>
+                )}
               </div>
               <p className="mt-2.5 text-sm text-slate-500">
                 Consultá todos los arqueos cerrados por fecha, cajero y caja
                 física, revisá el acumulado mensual de tolerancia/redondeo por
-                operador y copiá resúmenes WhatsApp. (Incidencias 24/7 se suma
-                en <span className="font-semibold">v0.4 · Issue #10</span>).
+                operador y gestioná los partes de incidencia 24/7.
               </p>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end">
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap justify-end gap-2">
+              <Link
+                to="/admin/historial#incidencias"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 px-3.5 py-2 text-xs sm:text-sm font-semibold text-amber-800 transition-colors"
+              >
+                <span>Ver Incidencias</span>
+              </Link>
               <Link
                 to="/admin/historial"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors"

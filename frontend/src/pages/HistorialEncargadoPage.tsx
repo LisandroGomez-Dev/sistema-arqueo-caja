@@ -16,6 +16,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppLayout } from '../components/AppLayout';
+import { PanelIncidenciasCard } from '../components/PanelIncidenciasCard';
 import {
   formatearFechaHoraArgentina,
   formatearPesos,
@@ -771,6 +772,8 @@ export function HistorialEncargadoPage() {
             </div>
           )}
         </section>
+
+        <PanelIncidenciasCard />
       </div>
     </AppLayout>
   );

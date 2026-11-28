@@ -187,6 +187,60 @@ export interface MetadatosComprobanteIA {
   numero_comprobante: string | null;
 }
 
+export type CategoriaIncidencia =
+  | 'POSNET'
+  | 'QR_PENDIENTE'
+  | 'DESCUADRE'
+  | 'SISTEMA'
+  | 'OTRO';
+
+export type EstadoIncidencia = 'PENDIENTE' | 'RESUELTA';
+
+export interface IncidenciaTurno {
+  id_incidencia: string;
+  id_turno: string;
+  caja: {
+    id_caja: string;
+    numero_caja: number;
+    nombre_caja: string;
+  };
+  categoria_incidencia: CategoriaIncidencia;
+  detalle_incidencia: string;
+  estado_incidencia: EstadoIncidencia;
+  fecha_hora_reporte: string;
+  fecha_hora_resolucion: string | null;
+  usuario_reporte: {
+    id_usuario: string;
+    nombre_completo: string;
+    rol_usuario: RolUsuario;
+  };
+  usuario_resolucion: {
+    id_usuario: string;
+    nombre_completo: string;
+    rol_usuario: RolUsuario;
+  } | null;
+}
+
+export interface ListarIncidenciasResultado {
+  incidencias: IncidenciaTurno[];
+  resumen: {
+    total: number;
+    pendientes: number;
+    resueltas: number;
+  };
+}
+
+export interface BorradorIncidenciaIA {
+  categoria_incidencia: CategoriaIncidencia;
+  detalle_incidencia: string;
+}
+
+export interface DiagnosticoOperativoIA {
+  respuesta_operativa: string;
+  posibles_causas_descuadre: string[];
+  borrador_incidencia: BorradorIncidenciaIA | null;
+}
+
 export interface RespuestaInterpretarIA {
   borrador: BorradorMovimientoIA;
   borradores: BorradorMovimientoIA[];
@@ -628,5 +682,53 @@ export function leerComprobanteIA(payload: {
   return request('/ia/leer-comprobante', {
     method: 'POST',
     body: payload,
+  });
+}
+
+export function consultarAsistenteOperativoIA(payload: {
+  id_turno: string;
+  consulta: string;
+}): Promise<DiagnosticoOperativoIA> {
+  return request('/ia/asistente-operativo', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function registrarIncidenciaTurno(
+  idTurno: string,
+  payload: {
+    categoria_incidencia: CategoriaIncidencia;
+    detalle_incidencia: string;
+  },
+): Promise<{ incidencia: IncidenciaTurno }> {
+  return request(`/turnos/${idTurno}/incidencias`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function obtenerIncidenciasEncargado(filtros?: {
+  id_turno?: string;
+  estado_incidencia?: EstadoIncidencia | '';
+  categoria_incidencia?: CategoriaIncidencia | '';
+}): Promise<ListarIncidenciasResultado> {
+  const params = new URLSearchParams();
+  if (filtros?.id_turno) params.set('id_turno', filtros.id_turno);
+  if (filtros?.estado_incidencia) {
+    params.set('estado_incidencia', filtros.estado_incidencia);
+  }
+  if (filtros?.categoria_incidencia) {
+    params.set('categoria_incidencia', filtros.categoria_incidencia);
+  }
+  const query = params.toString();
+  return request(`/incidencias${query ? `?${query}` : ''}`);
+}
+
+export function resolverIncidenciaEncargado(
+  idIncidencia: string,
+): Promise<{ incidencia: IncidenciaTurno }> {
+  return request(`/incidencias/${idIncidencia}/resolver`, {
+    method: 'PATCH',
   });
 }
