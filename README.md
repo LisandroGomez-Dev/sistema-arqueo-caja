@@ -1,9 +1,23 @@
 # 🧾 Sistema de Arqueo y Cierre de Caja Inteligente
 
+![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
+![Fastify](https://img.shields.io/badge/Fastify-5.3-000000?logo=fastify&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-4169E1?logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-6.6-2D3748?logo=prisma&logoColor=white)
+![Google Gemini](https://img.shields.io/badge/Copiloto_IA-Gemini_Flash--Lite-4F46E5?logo=googlegemini&logoColor=white)
+![Vitest](https://img.shields.io/badge/Tests-71_Passing-6E9F18?logo=vitest&logoColor=white)
+
 Sistema web **multi-caja** orientado a automatizar el registro de ingresos/egresos por método de pago y simplificar el **arqueo y cierre de caja en 1 clic**, incorporando un **Copiloto IA (`gemini-3.5-flash-lite` con fallback `gemini-3.1-flash-lite`)** en formato chat lateral deslizable para carga rápida manos libres, lectura de comprobantes y asistencia operativa 24/7 en cualquier turno.
 
 > 🌐 **Demo en Vivo (Vercel + Supabase):** [**sistema-arqueo-caja-dusky.vercel.app**](https://sistema-arqueo-caja-dusky.vercel.app) *(acceso demo en 1 clic desde el login · Cajero `1234` / `4321` · Encargado `5678`)*  
 > 📋 **Seguimiento del proyecto:** Podés ver el avance completo en el tablero Kanban: [**Roadmap - Sistema Arqueo de Caja**](https://github.com/LisandroGomez-Dev/sistema-arqueo-caja/projects)
+
+### ⚡ Cómo probar el flujo completo en 1 minuto (sin instalar nada)
+1. Entrá a [**sistema-arqueo-caja-dusky.vercel.app**](https://sistema-arqueo-caja-dusky.vercel.app) y hacé clic en **Lucas Gómez (`PIN 1234`)** en el panel izquierdo de **Demo Interactiva** para entrar directo al mostrador (o abrir una caja libre).
+2. Registrá un ingreso rápido con `F1` o abrí el **Copiloto IA (`Ctrl+K`)** y probá escribir: *"Vendí 2 cocas de 1500 y un pan de 2000; pagó 3000 por QR y el resto en efectivo"* (o pegá con `Ctrl+V` la captura de un comprobante).
+3. Tocá **Cerrar Caja en 1 Clic**, ingresá el efectivo contado y generá el comprobante de arqueo listo para WhatsApp.
+4. Cerrá sesión e ingresá en 1 clic como **Martín Ruiz (`PIN 5678` · Encargado)** para auditar turnos activos, anular movimientos con motivo, configurar tolerancia de redondeo y resolver partes de incidencia.
 
 ---
 
