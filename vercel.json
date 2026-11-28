@@ -13,7 +13,8 @@
     "backend": {
       "root": "backend",
       "framework": "fastify",
-      "entrypoint": "src/index.ts"
+      "entrypoint": "src/index.ts",
+      "buildCommand": "npx tsc --noEmit"
     }
   },
   "rewrites": [
