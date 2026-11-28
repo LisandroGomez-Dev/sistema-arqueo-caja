@@ -15,7 +15,7 @@ El sistema se construye sobre el principio de **separación estricta en 2 capas*
 1. **Capa 1 — Núcleo de Caja Determinístico (Hexágono Central / Dominio):**
    - Contiene las reglas contables puras (`RN-01` a `RN-08`), entidades de dominio y el motor exacto de redondeo y arqueo.
    - **Cero dependencias externas:** no conoce Fastify, ni Prisma, ni el SDK de Gemini. Se prueba de forma aislada con tests unitarios determinísticos.
-2. **Capa 2 — Copiloto IA (`gemini-4-hydrogen`) como Adaptador de Salida Desacoplado:**
+2. **Capa 2 — Copiloto IA (`gemini-3.5-flash-lite`) como Adaptador de Salida Desacoplado:**
    - Se integra detrás del puerto `CopilotoIAPort`.
    - Solo recibe entradas no estructuradas (texto, audio, foto de ticket o consulta operativa 24/7 de cualquier turno) y devuelve **borradores JSON validados** (*Structured Outputs*).
    - **Nunca** ejecuta operaciones de escritura ni cálculos contables (`RN-09`). Si la API de Gemini presenta latencia o caída (`R3`), el mostrador sigue operando al 100% en modo manual.
@@ -31,7 +31,7 @@ El sistema se construye sobre el principio de **separación estricta en 2 capas*
 | **Precisión Monetaria** | **`decimal.js`** | Aritmética decimal exacta en memoria; prohíbe errores de punto flotante binario (`RNF-01`, `RN-06`). |
 | **Validación de Contratos** | **Zod** | Validación estricta de requests HTTP y de respuestas JSON de Gemini API (`R2`). |
 | **Persistencia / ORM** | **Prisma ORM + PostgreSQL (Supabase)** | Consultas tipadas, migraciones versionadas, transacciones atómicas y `DECIMAL(12,2)`. |
-| **Copiloto IA** | **Google GenAI SDK (`@google/genai`) — `gemini-4-hydrogen`** | Multimodal nativo (texto, voz e imagen) con *Structured Outputs* (JSON Schema). |
+| **Copiloto IA** | **Google GenAI SDK (`@google/genai`) — `gemini-3.5-flash-lite`** | Multimodal nativo (texto, voz e imagen) con *Structured Outputs* (JSON Schema). |
 | **Testing** | **Vitest** | Tests unitarios rápidos sobre el motor determinístico de redondeo y arqueo (`#5`). |
 | **Despliegue y Monitoreo** | **Vercel (FE) + Render (BE) + Supabase (BD) + Sentry** | Infraestructura administrada con variables de entorno seguras (`RNF-02`). |
 
@@ -52,7 +52,7 @@ Para mantener el núcleo contable limpio, extensible y desacoplado de frameworks
 | **Facade** | Estructural | `CajaFacade` | Punto de entrada único para los flujos del mostrador (`abrirTurno`, `registrarMovimiento`, `anularMovimiento`, `cerrarTurno`, consultas al Copiloto IA). |
 | **State** | Comportamiento | `EstadoTurno` (`<<interface>>`) → `EstadoTurnoAbierto`, `EstadoTurnoCerrado` | Garantiza **`RN-05`** por diseño OO: un turno cerrado bloquea automáticamente nuevos movimientos, anulaciones y recierres. |
 | **Strategy** | Comportamiento | `EstrategiaRedondeo` (`<<interface>>`) → `RedondeoComercialStrategy`, `SinRedondeoStrategy` | Garantiza **`RN-03`** y **`RN-04`** por polimorfismo: aplica redondeo comercial al múltiplo en efectivo y `0.00` en canales digitales. |
-| **Adapter** | Estructural | `CopilotoIA` (`<<interface>>`) → `AdaptadorGeminiIA` | Garantiza **`RN-09`** y **`R3`**: adapta el SDK de `gemini-4-hydrogen` a un puerto de dominio que solo retorna DTOs de borrador (`BorradorMovimiento`, `DiagnosticoGuardia`). |
+| **Adapter** | Estructural | `CopilotoIA` (`<<interface>>`) → `AdaptadorGeminiIA` | Garantiza **`RN-09`** y **`R3`**: adapta el SDK de `gemini-3.5-flash-lite` a un puerto de dominio que solo retorna DTOs de borrador (`BorradorMovimiento`, `DiagnosticoGuardia`). |
 
 ### 4.1 Diagrama de Clases (Dominio + Patrones GoF)
 
@@ -91,7 +91,7 @@ backend/
     └── infrastructure/                  # ADAPTADORES (Entrada y Salida)
         ├── http/                        # Adaptadores primarios (Fastify routes, controllers, Zod, JWT/RoleGuard)
         ├── persistence/                 # Adaptadores secundarios (Prisma repositories + transacciones)
-        └── ai/                          # Adaptador secundario (AdaptadorGeminiIA con gemini-4-hydrogen)
+        └── ai/                          # Adaptador secundario (AdaptadorGeminiIA con gemini-3.5-flash-lite)
 ```
 
 ### Mapa de Puertos y Adaptadores
@@ -100,7 +100,7 @@ backend/
 | :--- | :--- | :--- | :--- |
 | **Entrada (Driving)** | `CajaFacade` / Casos de Uso | `FastifyHttpController` + `ZodValidator` + `RoleGuard` | Expone la API REST, valida payloads y exige rol `CAJERO` / `ENCARGADO` (`RN-08`). |
 | **Salida (Driven)** | `*RepositoryPort` | `Prisma*Repository` (PostgreSQL) | Persiste las 8 tablas del DER en transacciones atómicas. |
-| **Salida (Driven)** | `CopilotoIA` | `AdaptadorGeminiIA` (`@google/genai`) | Invoca `gemini-4-hydrogen` con JSON Schema estricto, timeout 8s y manejo de fallos (`R3`). |
+| **Salida (Driven)** | `CopilotoIA` | `AdaptadorGeminiIA` (`@google/genai`) | Invoca `gemini-3.5-flash-lite` con JSON Schema estricto, timeout 8s y manejo de fallos (`R3`). |
 
 ---
 
@@ -162,7 +162,7 @@ Todos los endpoints protegidos requieren token JWT en `Authorization: Bearer <to
 
 ---
 
-## 8. Contrato con Gemini API (`gemini-4-hydrogen` — Structured Outputs)
+## 8. Contrato con Gemini API (`gemini-3.5-flash-lite` — Structured Outputs)
 
 El adaptador `AdaptadorGeminiIA` envía `responseMimeType: "application/json"` y un `responseSchema` estricto, revalidado en el backend con **Zod** antes de responder al Frontend (`R2`).
 

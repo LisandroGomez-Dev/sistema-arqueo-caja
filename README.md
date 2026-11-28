@@ -1,6 +1,6 @@
 # 🧾 Sistema de Arqueo y Cierre de Caja Inteligente
 
-Sistema web orientado a automatizar el registro de ingresos/egresos por método de pago y simplificar el **arqueo y cierre de caja en 1 clic**, incorporando un **Copiloto IA (`gemini-4-hydrogen`)** en formato chat lateral deslizable para carga rápida manos libres, lectura de comprobantes y asistencia operativa 24/7 en cualquier turno.
+Sistema web orientado a automatizar el registro de ingresos/egresos por método de pago y simplificar el **arqueo y cierre de caja en 1 clic**, incorporando un **Copiloto IA (`gemini-3.5-flash-lite`)** en formato chat lateral deslizable para carga rápida manos libres, lectura de comprobantes y asistencia operativa 24/7 en cualquier turno.
 
 > 📋 **Seguimiento del proyecto:** Podés ver el avance en tiempo real en el tablero Kanban: [**Roadmap - Sistema Arqueo de Caja**](https://github.com/LisandroGomez-Dev/sistema-arqueo-caja/projects)
 
@@ -12,7 +12,7 @@ En la mayoría de los comercios chicos y medianos, el cierre de caja sigue siend
 
 ### Solución: Arquitectura en 2 Capas
 1. **Núcleo de Caja Determinístico:** Lógica contable pura y exacta (sin intervención de IA en los cálculos) que garantiza inmutabilidad de movimientos, separación por método de pago y cálculo de tolerancia / redondeo comercial.
-2. **Copiloto IA (`gemini-4-hydrogen`) — Chat Operativo 24/7:** Capa de asistencia inteligente disponible para **todos los turnos (mañana, tarde y noche)**:
+2. **Copiloto IA (`gemini-3.5-flash-lite`) — Chat Operativo 24/7:** Capa de asistencia inteligente disponible para **todos los turnos (mañana, tarde y noche)**:
    - Carga rápida en lenguaje natural / voz (*Structured Outputs*).
    - Extracción automática de datos desde fotos de tickets/comprobantes.
    - **Asistente Operativo de Turno 24/7:** Guía de contingencias, pre-auditoría de descuadres y armado de partes de incidencia para cualquier turno (especialmente valioso cuando Administración no está disponible).

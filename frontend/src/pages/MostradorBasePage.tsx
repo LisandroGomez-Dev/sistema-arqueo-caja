@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { AppLayout } from '../components/AppLayout';
 import { CargaRapidaCard } from '../components/CargaRapidaCard';
+import { ChatCopilotoDrawer } from '../components/ChatCopilotoDrawer';
 import { LibroDiarioTable } from '../components/LibroDiarioTable';
 import { ModalAnulacion } from '../components/ModalAnulacion';
 import { useAuth } from '../context/AuthContext';
@@ -79,6 +80,19 @@ export function MostradorBasePage() {
   );
   const [movimientoAAnular, setMovimientoAAnular] =
     useState<MovimientoCaja | null>(null);
+  const [copilotoAbierto, setCopilotoAbierto] = useState(false);
+
+  useEffect(() => {
+    if (turnoMostrado?.estado_turno !== 'ABIERTO') return;
+    function manejarCtrlK(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCopilotoAbierto((prev) => !prev);
+      }
+    }
+    window.addEventListener('keydown', manejarCtrlK);
+    return () => window.removeEventListener('keydown', manejarCtrlK);
+  }, [turnoMostrado?.estado_turno]);
 
   useEffect(() => {
     if (!idTurno) {
@@ -255,24 +269,22 @@ export function MostradorBasePage() {
               <span className="font-mono font-semibold text-slate-700 tabular-nums">
                 {formatearPesos(turnoMostrado.fondo_inicial_efectivo)}
               </span>{' '}
-              · Atajos: F1 Ingreso · F2 Egreso · Operador:{' '}
+              · Atajos: F1 Ingreso · F2 Egreso · Ctrl+K Copiloto IA · Operador:{' '}
               {turnoMostrado.usuario_apertura.nombre_completo}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled
-              title="Disponible en Milestone v0.4 (Issues #8-#10)"
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600/50 px-4 py-2.5 text-sm font-semibold text-white cursor-not-allowed"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>Abrir Copiloto IA ←</span>
-              <span className="rounded bg-indigo-900/40 px-1.5 py-0.5 text-[10px]">
-                v0.4
-              </span>
-            </button>
+            {turnoMostrado.estado_turno === 'ABIERTO' && (
+              <button
+                type="button"
+                onClick={() => setCopilotoAbierto(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Abrir Copiloto IA ←</span>
+              </button>
+            )}
 
             {turnoMostrado.estado_turno === 'ABIERTO' ? (
               <Link
@@ -338,6 +350,7 @@ export function MostradorBasePage() {
             <CargaRapidaCard
               idTurno={turnoMostrado.id_turno}
               onMovimientoRegistrado={manejarNuevoMovimiento}
+              onAbrirCopilotoIA={() => setCopilotoAbierto(true)}
             />
           </div>
 
@@ -359,6 +372,14 @@ export function MostradorBasePage() {
           onAnulado={manejarMovimientoAnulado}
         />
       )}
+
+      <ChatCopilotoDrawer
+        abierto={copilotoAbierto}
+        idTurno={turnoMostrado.id_turno}
+        numeroCaja={turnoMostrado.caja.numero_caja}
+        onCerrar={() => setCopilotoAbierto(false)}
+        onMovimientoConfirmado={manejarNuevoMovimiento}
+      />
     </AppLayout>
   );
 }

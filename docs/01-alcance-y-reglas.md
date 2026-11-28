@@ -25,7 +25,7 @@ El sistema es una aplicación web *responsive* orientada a comercios con atenci�
 - Anulación lógica auditable de movimientos erróneos con motivo obligatorio (sin borrado físico).
 - Motor determinístico de redondeo comercial en efectivo y cálculo exacto de sobrantes/faltantes.
 - Cierre de caja en 1 clic con bloqueo definitivo de la sesión e historial de arqueos.
-- Copiloto IA (`gemini-4-hydrogen`) en formato chat lateral para carga por texto/voz, lectura de tickets y **Asistente Operativo de Turno 24/7** (disponible en cualquier turno: mañana, tarde o noche).
+- Copiloto IA (`gemini-3.5-flash-lite`) en formato chat lateral para carga por texto/voz, lectura de tickets y **Asistente Operativo de Turno 24/7** (disponible en cualquier turno: mañana, tarde o noche).
 
 ### 2.2 Exclusiones de esta primera entrega (Fuera de Alcance)
 - Facturación electrónica (integración con AFIP / ARCA).
@@ -50,7 +50,7 @@ El sistema es una aplicación web *responsive* orientada a comercios con atenci�
 ### 4.1 Restricciones Generales
 - La interfaz debe operar íntegramente en español rioplatense, optimizada para lectura rápida en mostrador.
 - Las operaciones monetarias deben almacenarse con precisión decimal exacta (prohibido el uso de tipos de punto flotante binario como `float`).
-- La IA (`gemini-4-hydrogen`) **nunca** realiza cálculos contables ni altera saldos de forma autónoma; solo interpreta entradas y sugiere acciones que requieren confirmación explícita del usuario.
+- La IA (`gemini-3.5-flash-lite`) **nunca** realiza cálculos contables ni altera saldos de forma autónoma; solo interpreta entradas y sugiere acciones que requieren confirmación explícita del usuario.
 - Toda operación crítica debe registrar marca temporal (`America/Argentina/Buenos_Aires`) y usuario responsable.
 
 ### 4.2 Supuestos y Dependencias
@@ -80,7 +80,7 @@ El sistema es una aplicación web *responsive* orientada a comercios con atenci�
   - A partir de la diferencia bruta y el margen configurado (`RN-04`), el sistema discrimina explícitamente el **ajuste absorbido por tolerancia/redondeo** de la **diferencia real** (`Sobrante > 0`, `Faltante < 0`, `Exacto = 0`), cumpliendo siempre: `Diferencia Bruta = Ajuste por Redondeo + Diferencia Real`.
   - **Política de Sobrantes (`diferencia_real > 0`):** Todo sobrante queda registrado a favor de la empresa (nunca del cajero). Cuando el sobrante supera el margen de tolerancia (ej. cobro erróneo de `$20.000` en una compra de `$10.000`), el sistema destaca una alerta de **posible reclamo de cliente** para conservar respaldo contable ante una eventual devolución.
 - **RN-08 — Segregación de Roles y Permisos:** Cada operación crítica valida el perfil del usuario autenticado. El **Cajero/Mostrador** puede abrir turno, registrar movimientos, utilizar el Copiloto IA y cerrar su turno. Únicamente el **Encargado/Dueño** puede anular movimientos, configurar el redondeo comercial, auditar el historial completo de cierres y marcar incidencias como resueltas (pudiendo también operar caja cuando cubre un turno).
-- **RN-09 — Principio de Confirmación Humana sobre el Copiloto IA:** Ninguna salida de `gemini-4-hydrogen` (carga por voz/texto, lectura de comprobante o diagnóstico de descuadre) impacta de forma autónoma en el libro contable. Toda sugerencia se presenta como borrador editable que exige confirmación explícita del operador, registrándose el origen de carga (`MANUAL`, `IA_VOZ_TEXTO`, `IA_COMPROBANTE`).
+- **RN-09 — Principio de Confirmación Humana sobre el Copiloto IA:** Ninguna salida de `gemini-3.5-flash-lite` (carga por voz/texto, lectura de comprobante o diagnóstico de descuadre) impacta de forma autónoma en el libro contable. Toda sugerencia se presenta como borrador editable que exige confirmación explícita del operador, registrándose el origen de carga (`MANUAL`, `IA_VOZ_TEXTO`, `IA_COMPROBANTE`).
 - **RN-10 — Trazabilidad y Resolución de Incidencias de Turno (24/7):** Toda contingencia reportada durante cualquier turno (mañana, tarde o noche, especialmente vía Asistente Operativo de Turno 24/7) queda obligatoriamente vinculada al turno de caja activo con categoría, resumen, usuario informante y estado de seguimiento (`PENDIENTE` / `RESUELTA`), registrando quién y cuándo la resolvió.
 
 ---
@@ -96,7 +96,7 @@ El sistema es una aplicación web *responsive* orientada a comercios con atenci�
 | **RF-03** | Alta | `CU-AnularMovimiento` | El sistema debe permitir al Encargado/Dueño anular un movimiento activo de un turno abierto ingresando un motivo obligatorio, marcándolo como `ANULADO` con trazabilidad de usuario y fecha/hora sin borrar el registro original. |
 | **RF-04** | Alta | `CU-CerrarCaja` | El sistema debe calcular automáticamente los totales esperados por método de pago, solicitar el efectivo físico contado (o confirmar en 1 clic), aplicar la regla de redondeo vigente y calcular el sobrante o faltante exacto bloqueando el turno. |
 | **RF-05** | Media | `CU-ConsultarHistorial` | El sistema debe permitir al Encargado/Dueño listar los cierres históricos y las incidencias filtrando por fecha y cajero, y copiar un resumen formateado. |
-| **RF-06** | Media | `CU-CargaRapidaIA` | El sistema debe permitir al Cajero ingresar texto o audio en lenguaje natural para que `gemini-4-hydrogen` devuelva un borrador estructurado de movimiento listo para confirmar. |
+| **RF-06** | Media | `CU-CargaRapidaIA` | El sistema debe permitir al Cajero ingresar texto o audio en lenguaje natural para que `gemini-3.5-flash-lite` devuelva un borrador estructurado de movimiento listo para confirmar. |
 | **RF-07** | Media | `CU-LeerComprobanteIA` | El sistema debe permitir subir la imagen de un ticket o comprobante para extraer automáticamente monto, fecha, concepto y método de pago sugerido. |
 | **RF-08** | Alta | `CU-AsistenteOperativoIA` | El sistema debe proveer un **Asistente Operativo de Turno 24/7** (disponible en cualquier turno — mañana, tarde o noche — y especialmente valioso en guardias sin administración) que responda dudas operativas ante fallas de cobro, analice posibles causas de descuadre y genere un parte de incidencia vinculado al turno. |
 | **RF-09** | Media | `CU-ConfigurarRedondeo` | El sistema debe permitir al Encargado/Dueño configurar el margen de tolerancia / redondeo comercial aplicable a efectivo (`$0` estricto por defecto, o ej. `$10`, `$100`, `$500`), registrando usuario y fecha de modificación sin alterar cierres históricos. |
@@ -124,6 +124,6 @@ El sistema es una aplicación web *responsive* orientada a comercios con atenci�
 | # | Riesgo | Probabilidad | Impacto | Estrategia de Mitigación | Plan de Contingencia |
 | :---: | :--- | :---: | :---: | :--- | :--- |
 | **R1** | Errores de redondeo o precisión en montos con punto flotante. | Media | Alto | Prohibir `float`; operar con enteros en centavos o `Decimal` estricto desde la base de datos. | Ejecutar suite de pruebas unitarias sobre el motor de cierre antes de cada release. |
-| **R2** | Alucinación o formato inválido de la IA al interpretar voz/tickets. | Media | Medio | Usar **Structured Outputs (JSON Schema)** en `gemini-4-hydrogen` y exigir confirmación manual previa. | Permitir edición manual inmediata del borrador o carga tradicional sin IA. |
+| **R2** | Alucinación o formato inválido de la IA al interpretar voz/tickets. | Media | Medio | Usar **Structured Outputs (JSON Schema)** en `gemini-3.5-flash-lite` y exigir confirmación manual previa. | Permitir edición manual inmediata del borrador o carga tradicional sin IA. |
 | **R3** | Latencia o caída temporal de la API de Gemini en hora pico o cualquier turno. | Baja | Medio | Mantener el núcleo determinístico 100% desacoplado de la IA. | El mostrador sigue operando normalmente con carga manual y protocolo de contingencia local. |
 | **R4** | Manipulación o borrado indebido de movimientos por error o fraude. | Media | Alto | Implementar inmutabilidad contable con anulación lógica (RN-01) y restringir anulaciones al rol Encargado/Dueño. | Auditar el historial de anulaciones y cierres por usuario. |

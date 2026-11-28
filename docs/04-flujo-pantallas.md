@@ -146,7 +146,7 @@ flowchart TD
 ```text
 ╔══════════════════════════════════════════════╗
 ║  ✨ Copiloto IA · Operativo 24/7         [✕] ║
-║  gemini-4-hydrogen · Solo sugiere (RN-09)    ║
+║  gemini-3.5-flash-lite · Solo sugiere (RN-09)    ║
 ║  [🎤 Voz]  [📷 Leer ticket]  [🛡 Soporte]    ║
 ╠══════════════════════════════════════════════╣
 ║                  ┌─────────────────────────┐ ║

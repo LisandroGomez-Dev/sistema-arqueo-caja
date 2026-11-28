@@ -162,6 +162,35 @@ export interface FiltrosHistorialArqueos {
   mes?: string;
 }
 
+export interface ItemDetectadoIA {
+  descripcion: string;
+  cantidad: number;
+  precio_unitario: string;
+  subtotal: string;
+  codigo_metodo_pago: CodigoMetodoPago | null;
+}
+
+export interface BorradorMovimientoIA {
+  tipo_movimiento: TipoMovimiento;
+  monto_operacion: string;
+  codigo_metodo_pago: CodigoMetodoPago;
+  concepto_descripcion: string | null;
+  confianza: number;
+  requiere_revision: boolean;
+  advertencia: string | null;
+  es_confiable: boolean;
+}
+
+export interface RespuestaInterpretarIA {
+  borrador: BorradorMovimientoIA;
+  borradores: BorradorMovimientoIA[];
+  items_detectados: ItemDetectadoIA[];
+  total_items_calculado: string | null;
+  advertencia_conciliacion: string | null;
+  es_pago_mixto_dividido: boolean;
+  respuesta_asistente: string;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly codigo: string;
@@ -571,4 +600,15 @@ export function obtenerHistorialArqueos(
 
   const query = params.toString();
   return request(`/arqueos${query ? `?${query}` : ''}`);
+}
+
+export function interpretarMovimientoIA(payload: {
+  texto?: string;
+  audio_base64?: string;
+  audio_mime_type?: string;
+}): Promise<RespuestaInterpretarIA> {
+  return request('/ia/interpretar-movimiento', {
+    method: 'POST',
+    body: payload,
+  });
 }

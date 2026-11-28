@@ -16,6 +16,7 @@ interface CargaRapidaCardProps {
     movimiento: MovimientoCaja,
     turnoActualizado: TurnoActivo,
   ) => void;
+  onAbrirCopilotoIA?: () => void;
 }
 
 const METODOS_OPCIONES: Array<{
@@ -30,6 +31,7 @@ const METODOS_OPCIONES: Array<{
 export function CargaRapidaCard({
   idTurno,
   onMovimientoRegistrado,
+  onAbrirCopilotoIA,
 }: CargaRapidaCardProps) {
   const [tipo, setTipo] = useState<TipoMovimiento>('INGRESO');
   const [metodo, setMetodo] = useState<CodigoMetodoPago>('EFECTIVO');
@@ -256,14 +258,19 @@ export function CargaRapidaCard({
       </form>
 
       {/* Tarjeta discreta Copiloto IA 24/7 */}
-      <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/60 px-4 py-3.5 flex items-start gap-3">
+      <button
+        type="button"
+        onClick={onAbrirCopilotoIA}
+        className="w-full text-left rounded-2xl border border-indigo-200/80 bg-indigo-50/60 hover:bg-indigo-100/70 px-4 py-3.5 flex items-start gap-3 transition-colors cursor-pointer"
+      >
         <Sparkles className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
         <p className="text-xs leading-relaxed text-indigo-900">
-          ¿Querés dictar, subir foto de ticket o consultar soporte de turno? El{' '}
-          <span className="font-semibold">Chat Copiloto IA 24/7 (Ctrl+K)</span>{' '}
-          se habilitará desde la derecha en <span className="font-semibold">v0.4</span>.
+          ¿Querés dictar, subir foto de ticket o consultar soporte de turno?{' '}
+          <span className="font-semibold">
+            Abrí el Chat Copiloto IA 24/7 (Ctrl+K) desde la derecha →
+          </span>
         </p>
-      </div>
+      </button>
     </div>
   );
 }

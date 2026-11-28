@@ -18,7 +18,7 @@ Toda la fase `v0.1` está cerrada y aprobada. **Ningún agente puede inventar re
 
 ## 2. Stack Tecnológico Oficial (Inamovible)
 
-- **Backend (`backend/`):** Node.js + TypeScript + Fastify + `decimal.js` + Zod + Prisma ORM + PostgreSQL (Supabase) + `@google/genai` (`gemini-4-hydrogen`) + Vitest.
+- **Backend (`backend/`):** Node.js + TypeScript + Fastify + `decimal.js` + Zod + Prisma ORM + PostgreSQL (Supabase) + `@google/genai` (`gemini-3.5-flash-lite`) + Vitest.
 - **Frontend (`frontend/`):** React + Vite + TypeScript + Tailwind CSS + Lucide React.
 - **Idioma:** Toda la interfaz, mensajes de error, documentación y commits van en **español rioplatense**.
 
@@ -73,7 +73,7 @@ Usar exactamente los nombres de tablas y columnas definidos en `docs/02-modelo-d
 - **Referencia visual exacta:** seguir [mostrador-p3-figma.png](./docs/img/mostrador-p3-figma.png) y [chat-copiloto-m1-figma.png](./docs/img/chat-copiloto-m1-figma.png) con las siguientes especificaciones de diseño:
   - **Activación desde `P3`:** botón índigo (`#4F46E5`) **`Abrir Copiloto IA ←`** en la barra superior derecha (junto a `Cerrar Caja en 1 Clic`) + atajo **`Ctrl+K`** + tarjeta de ayuda discreta debajo del formulario manual.
   - **Drawer `M1` (Derecha → Izquierda, `440px` en desktop / `100%` en móvil):** desliza suavemente desde el borde derecho sobre el mostrador con backdrop semitransparente oscuro y sombra lateral izquierda.
-  - **Header oscuro (`#0F172A`):** ícono índigo + título **`Copiloto IA · Operativo 24/7`** + subtítulo `gemini-4-hydrogen · Solo sugiere (RN-09)` + botón cerrar (`X` / `Esc`) + 3 chips rápidos: `Cargar por voz`, `Leer ticket`, `Soporte / Incidencia` *(reemplazar cualquier mención vieja a "Guardia noche" por estos rótulos universales)*.
+  - **Header oscuro (`#0F172A`):** ícono índigo + título **`Copiloto IA · Operativo 24/7`** + subtítulo `gemini-3.5-flash-lite · Solo sugiere (RN-09)` + botón cerrar (`X` / `Esc`) + 3 chips rápidos: `Cargar por voz`, `Leer ticket`, `Soporte / Incidencia` *(reemplazar cualquier mención vieja a "Guardia noche" por estos rótulos universales)*.
   - **Hilo de conversación unificado:** burbujas del usuario alineadas a la derecha en `#0F172A` con texto blanco; respuestas del asistente a la izquierda en tarjetas blancas (`#FFFFFF` con borde `#E2E8F0`) que pueden incluir:
     1. **Tarjeta borrador editable inline (`RN-09`):** borde punteado índigo (`#6366F1`), badge de confianza (`94% conf.`), campos editables (tipo, método, monto en tipografía mono `JetBrains Mono`, concepto) y botones `Descartar` / `Confirmar`.
     2. **Tarjeta de Parte de Incidencia inline (`RN-10`):** borde ámbar (`#D97706`), categoría + resumen editable y botón `Guardar`.
