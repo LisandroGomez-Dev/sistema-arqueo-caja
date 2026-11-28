@@ -1,4 +1,4 @@
-import { Check, Delete, Loader2, Shield, User } from 'lucide-react';
+import { Check, Delete, Loader2, Shield, Sparkles, User } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -11,6 +11,20 @@ import {
 } from '../services/api';
 
 const DIGITOS_TECLADO = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+const MODO_DEMO = import.meta.env.VITE_MODO_DEMO === 'true';
+
+const PINS_DEMO_POR_NOMBRE: Record<string, string> = {
+  'Lucas Gómez': '1234',
+  'Sofía Pérez': '4321',
+  'Martín Ruiz': '5678',
+};
+
+function obtenerPinDemo(operador: OperadorPublico, indiceCajero: number): string {
+  const porNombre = PINS_DEMO_POR_NOMBRE[operador.nombre_completo];
+  if (porNombre) return porNombre;
+  if (operador.rol_usuario === 'ENCARGADO') return '5678';
+  return indiceCajero === 0 ? '1234' : '4321';
+}
 
 export function LoginPage() {
   const { iniciarSesion } = useAuth();
@@ -28,8 +42,18 @@ export function LoginPage() {
   );
   const [pin, setPin] = useState<string>('');
   const [cargandoLista, setCargandoLista] = useState(!cacheInicial);
+  const [cargaDemorada, setCargaDemorada] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!cargandoLista) {
+      setCargaDemorada(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setCargaDemorada(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, [cargandoLista]);
 
   useEffect(() => {
     let cancelado = false;
@@ -77,39 +101,47 @@ export function LoginPage() {
     setPin((prev) => prev.slice(0, -1));
   }, []);
 
-  const enviarLogin = useCallback(async () => {
-    if (!idSeleccionado) {
-      setError('Seleccioná un operador para continuar.');
-      return;
-    }
-    if (pin.length < 4) {
-      setError('Ingresá al menos 4 dígitos de tu PIN.');
-      return;
-    }
+  const autenticarOperador = useCallback(
+    async (idObjetivo: string, pinObjetivo: string) => {
+      if (!idObjetivo) {
+        setError('Seleccioná un operador para continuar.');
+        return;
+      }
+      if (pinObjetivo.length < 4) {
+        setError('Ingresá al menos 4 dígitos de tu PIN.');
+        return;
+      }
 
-    setEnviando(true);
-    setError(null);
-    try {
-      const turno = await iniciarSesion(idSeleccionado, pin);
-      const operadorSeleccionado = operadores.find(
-        (op) => op.id_usuario === idSeleccionado,
-      );
-      if (operadorSeleccionado?.rol_usuario === 'ENCARGADO') {
-        navigate('/admin', { replace: true });
-      } else {
-        navigate(turno ? '/mostrador' : '/apertura', { replace: true });
+      setIdSeleccionado(idObjetivo);
+      setEnviando(true);
+      setError(null);
+      try {
+        const turno = await iniciarSesion(idObjetivo, pinObjetivo);
+        const operadorSeleccionado = operadores.find(
+          (op) => op.id_usuario === idObjetivo,
+        );
+        if (operadorSeleccionado?.rol_usuario === 'ENCARGADO') {
+          navigate('/admin', { replace: true });
+        } else {
+          navigate(turno ? '/mostrador' : '/apertura', { replace: true });
+        }
+      } catch (err) {
+        if (err instanceof ApiError) {
+          setError(err.message);
+        } else {
+          setError('No se pudo validar tu ingreso. Intentá nuevamente.');
+        }
+        setPin('');
+      } finally {
+        setEnviando(false);
       }
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError('No se pudo validar tu ingreso. Intentá nuevamente.');
-      }
-      setPin('');
-    } finally {
-      setEnviando(false);
-    }
-  }, [idSeleccionado, iniciarSesion, navigate, operadores, pin]);
+    },
+    [iniciarSesion, navigate, operadores],
+  );
+
+  const enviarLogin = useCallback(async () => {
+    await autenticarOperador(idSeleccionado, pin);
+  }, [autenticarOperador, idSeleccionado, pin]);
 
   useEffect(() => {
     function manejarTeclado(e: KeyboardEvent) {
@@ -148,19 +180,66 @@ export function LoginPage() {
             </p>
           </div>
 
-          <div className="mt-8 rounded-xl border border-slate-800 bg-slate-900/90 p-4">
-            <p className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
-              COMERCIO CONFIGURADO
-            </p>
-            <p className="mt-1 text-sm font-semibold text-white">
-              {comercio?.nombre_comercio ?? 'Cargando comercio...'}
-            </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Regla efectivo vigente:{' '}
-              {comercio?.multiplo_redondeo_efectivo === '0.00' || !comercio
-                ? 'Modo estricto ($0)'
-                : `Margen $${comercio.multiplo_redondeo_efectivo}`}
-            </p>
+          <div className="mt-8 space-y-3">
+            {MODO_DEMO && operadores.length > 0 && (
+              <div className="rounded-xl border border-indigo-500/40 bg-indigo-950/50 p-4">
+                <div className="flex items-center gap-2 text-[11px] font-bold tracking-wider uppercase text-indigo-300">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>DEMO INTERACTIVA · ACCESO EN 1 CLIC</span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                  Probá ambos roles al instante o tipeá el PIN en el teclado:
+                </p>
+                <div className="mt-3 space-y-2">
+                  {(() => {
+                    let contadorCajeros = 0;
+                    return operadores.map((op) => {
+                      const indiceCajero =
+                        op.rol_usuario === 'CAJERO' ? contadorCajeros++ : 0;
+                      const pinDemo = obtenerPinDemo(op, indiceCajero);
+                      return (
+                        <button
+                          key={`demo-${op.id_usuario}`}
+                          type="button"
+                          disabled={enviando}
+                          onClick={() => void autenticarOperador(op.id_usuario, pinDemo)}
+                          className="w-full flex items-center justify-between rounded-lg border border-slate-700/80 bg-slate-900/90 hover:border-indigo-400 hover:bg-slate-800/90 px-3 py-2 text-left transition-colors disabled:opacity-60 cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-semibold text-white">
+                              {op.nombre_completo}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              {op.rol_usuario === 'ENCARGADO'
+                                ? 'Panel Encargado + Auditoría'
+                                : 'Mostrador + Copiloto IA'}
+                            </p>
+                          </div>
+                          <span className="ml-2 shrink-0 rounded-md bg-indigo-500/20 border border-indigo-400/30 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-200">
+                            PIN {pinDemo}
+                          </span>
+                        </button>
+                      );
+                    });
+                  })()}
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-4">
+              <p className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
+                COMERCIO CONFIGURADO
+              </p>
+              <p className="mt-1 text-sm font-semibold text-white">
+                {comercio?.nombre_comercio ?? 'Cargando comercio...'}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                Regla efectivo vigente:{' '}
+                {comercio?.multiplo_redondeo_efectivo === '0.00' || !comercio
+                  ? 'Modo estricto ($0)'
+                  : `Margen $${comercio.multiplo_redondeo_efectivo}`}
+              </p>
+            </div>
           </div>
         </div>
 
@@ -183,7 +262,11 @@ export function LoginPage() {
               {cargandoLista ? (
                 <div className="flex items-center gap-2 py-4 text-sm text-slate-500">
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Cargando operadores...</span>
+                  <span>
+                    {cargaDemorada
+                      ? 'Conectando con el servidor de demo...'
+                      : 'Cargando operadores...'}
+                  </span>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
