@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import './instrument.js';
 import { CajaFacade } from './application/facade/CajaFacade.js';
+import { AdaptadorGeminiIA } from './infrastructure/ai/AdaptadorGeminiIA.js';
 import { buildApp } from './infrastructure/http/app.js';
 import { CatalogoCache } from './infrastructure/persistence/CatalogoCache.js';
 import { prisma } from './infrastructure/persistence/prismaClient.js';
@@ -53,6 +54,13 @@ async function start(): Promise<void> {
     metodoPagoRepo: new PrismaMetodoPagoRepository(catalogo),
     movimientoRepo: new PrismaMovimientoRepository(prisma, catalogo),
     arqueoRepo: new PrismaArqueoRepository(prisma, catalogo),
+    copilotoIA: new AdaptadorGeminiIA({
+      apiKey: process.env.GEMINI_API_KEY,
+      modelo: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+      modeloFallback:
+        process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.1-flash-lite',
+      timeoutMs: 8000,
+    }),
     pinHasher: new BcryptPinHasher(),
   });
 

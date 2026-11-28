@@ -1,5 +1,10 @@
 import bcrypt from 'bcryptjs';
 import type { ArqueoCierreDTO } from '../../src/application/dto/ArqueoDTO.js';
+import {
+  construirPropuestaCargaDeterministica,
+  type EntradaTextoVozIA,
+  type PropuestaCargaIA,
+} from '../../src/application/dto/CopilotoDTO.js';
 import type { MovimientoDTO } from '../../src/application/dto/MovimientoDTO.js';
 import type {
   CajaConEstadoDTO,
@@ -13,6 +18,7 @@ import type {
 } from '../../src/application/ports/out/ArqueoRepositoryPort.js';
 import type { CajaRepositoryPort } from '../../src/application/ports/out/CajaRepositoryPort.js';
 import type { ConfiguracionRepositoryPort } from '../../src/application/ports/out/ConfiguracionRepositoryPort.js';
+import type { CopilotoIA } from '../../src/application/ports/out/CopilotoIA.js';
 import type { MetodoPagoRepositoryPort } from '../../src/application/ports/out/MetodoPagoRepositoryPort.js';
 import type { MovimientoRepositoryPort } from '../../src/application/ports/out/MovimientoRepositoryPort.js';
 import type { PinHasherPort } from '../../src/application/ports/out/PinHasherPort.js';
@@ -31,6 +37,7 @@ import { Usuario } from '../../src/domain/entities/Usuario.js';
 import {
   CajaNoEncontradaError,
   CajaOcupadaError,
+  CopilotoIANoDisponibleError,
   TurnoCerradoError,
   TurnoNoEncontradoError,
   TurnoYaAbiertoError,
@@ -588,6 +595,78 @@ export class InMemoryArqueoRepository implements ArqueoRepositoryPort {
   }
 }
 
+export class InMemoryCopilotoIA implements CopilotoIA {
+  simularError503 = false;
+  simularBajaConfianza = false;
+
+  async interpretarTextoOVoz(
+    entrada: EntradaTextoVozIA,
+  ): Promise<PropuestaCargaIA> {
+    if (this.simularError503) {
+      throw new CopilotoIANoDisponibleError();
+    }
+
+    const texto = (entrada.texto ?? 'dictado por voz').toLowerCase();
+    const esEgreso = /sal[ií]o|pagu[eé]|sodero|proveedor|flete|egreso/.test(
+      texto,
+    );
+    const esQr = /qr|transferencia|mercado pago|\bmp\b|alias/.test(texto);
+    const esTarjeta = /tarjeta|d[eé]bito|cr[eé]dito|posnet/.test(texto);
+
+    const confianza = this.simularBajaConfianza ? 0.65 : 0.94;
+    const metodoBase = esQr
+      ? 'QR_TRANSFERENCIA'
+      : esTarjeta
+        ? 'TARJETA'
+        : 'EFECTIVO';
+
+    // Soporte de prueba para frases multi-importe con "1k, 2k y 5k"
+    const matchesK = Array.from(texto.matchAll(/(\d+(?:[.,]\d+)?)\s*k\b/g));
+    if (matchesK.length >= 2) {
+      const itemsDetectados = matchesK.map((m, idx) => ({
+        descripcion: `Producto ${idx + 1}`,
+        cantidad: 1,
+        precio_unitario: String(Number(m[1]!.replace(',', '.')) * 1000),
+        codigo_metodo_pago: null,
+      }));
+
+      return construirPropuestaCargaDeterministica({
+        tipoMovimiento: esEgreso ? 'EGRESO' : 'INGRESO',
+        montoOperacion: '0.00',
+        codigoMetodoPago: metodoBase,
+        conceptoDescripcion: null,
+        confianza,
+        requiereRevision: confianza < 0.8,
+        advertencia:
+          confianza < 0.8
+            ? 'Revisá los campos sugeridos antes de confirmar.'
+            : null,
+        itemsDetectados,
+        pagosDivididos: [],
+      });
+    }
+
+    const matchMonto = /(\d+(?:[.,]\d{1,2})?)/.exec(texto);
+    const montoOperacion = matchMonto
+      ? matchMonto[1]!.replace(',', '.')
+      : '0.00';
+    const requiereRevision = confianza < 0.8 || montoOperacion === '0.00';
+
+    return construirPropuestaCargaDeterministica({
+      tipoMovimiento: esEgreso ? 'EGRESO' : 'INGRESO',
+      montoOperacion,
+      codigoMetodoPago: metodoBase,
+      conceptoDescripcion:
+        entrada.texto?.trim() || 'Movimiento dictado por voz',
+      confianza,
+      requiereRevision,
+      advertencia: requiereRevision
+        ? 'Revisá los campos sugeridos antes de confirmar.'
+        : null,
+    });
+  }
+}
+
 export function crearContextoEnMemoria() {
   const usuarioRepo = new InMemoryUsuarioRepository();
   const configRepo = new InMemoryConfiguracionRepository();
@@ -611,6 +690,7 @@ export function crearContextoEnMemoria() {
     cajaRepo,
     configRepo,
   );
+  const copilotoIA = new InMemoryCopilotoIA();
   const pinHasher = new InMemoryPinHasher();
 
   return {
@@ -621,6 +701,7 @@ export function crearContextoEnMemoria() {
     movimientoRepo,
     turnoRepo,
     arqueoRepo,
+    copilotoIA,
     pinHasher,
   };
 }

@@ -1,0 +1,11 @@
+import type {
+  EntradaTextoVozIA,
+  PropuestaCargaIA,
+} from '../../dto/CopilotoDTO.js';
+
+/**
+ * Puerto de salida para el Copiloto IA (Patrón GoF Adapter · RN-09, R3).
+ */
+export interface CopilotoIA {
+  interpretarTextoOVoz(entrada: EntradaTextoVozIA): Promise<PropuestaCargaIA>;
+}

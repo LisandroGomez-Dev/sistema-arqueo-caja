@@ -89,6 +89,28 @@ export class Dinero {
     return new Dinero(this.valor.minus(otro.valor));
   }
 
+  multiplicar(factor: number | string): Dinero {
+    const factorStr =
+      typeof factor === 'number'
+        ? Number.isFinite(factor)
+          ? String(factor)
+          : ''
+        : factor.trim();
+
+    if (!PATRON_DECIMAL.test(factorStr)) {
+      throw new MontoInvalidoError(
+        `El factor "${String(factor)}" no tiene un formato numérico válido.`,
+      );
+    }
+
+    const parsed = new DecimalExacto(factorStr);
+    if (!parsed.isFinite()) {
+      throw new MontoInvalidoError('El factor debe ser un número finito.');
+    }
+
+    return new Dinero(this.valor.times(parsed));
+  }
+
   igualA(otro: Dinero): boolean {
     return this.valor.equals(otro.valor);
   }

@@ -10,6 +10,10 @@ import type {
   ArqueoCierreDTO,
   HistorialArqueosResultadoDTO,
 } from '../dto/ArqueoDTO.js';
+import type {
+  EntradaTextoVozIA,
+  InterpretarMovimientoResultadoDTO,
+} from '../dto/CopilotoDTO.js';
 import {
   mapearConfiguracionCajaDTO,
   type ConfiguracionCajaDTO,
@@ -28,6 +32,7 @@ import type {
 import type { ArqueoRepositoryPort } from '../ports/out/ArqueoRepositoryPort.js';
 import type { CajaRepositoryPort } from '../ports/out/CajaRepositoryPort.js';
 import type { ConfiguracionRepositoryPort } from '../ports/out/ConfiguracionRepositoryPort.js';
+import type { CopilotoIA } from '../ports/out/CopilotoIA.js';
 import type { MetodoPagoRepositoryPort } from '../ports/out/MetodoPagoRepositoryPort.js';
 import type { MovimientoRepositoryPort } from '../ports/out/MovimientoRepositoryPort.js';
 import type { PinHasherPort } from '../ports/out/PinHasherPort.js';
@@ -51,6 +56,7 @@ import {
   ConfigurarRedondeoUseCase,
   type ConfigurarRedondeoInput,
 } from '../use-cases/ConfigurarRedondeoUseCase.js';
+import { InterpretarCargaIAUseCase } from '../use-cases/InterpretarCargaIAUseCase.js';
 import { ListarMovimientosTurnoUseCase } from '../use-cases/ListarMovimientosTurnoUseCase.js';
 import { ObtenerTurnoActivoUseCase } from '../use-cases/ObtenerTurnoActivoUseCase.js';
 import { ObtenerTurnoPorIdUseCase } from '../use-cases/ObtenerTurnoPorIdUseCase.js';
@@ -67,6 +73,7 @@ export interface CajaFacadeDependencies {
   metodoPagoRepo: MetodoPagoRepositoryPort;
   movimientoRepo: MovimientoRepositoryPort;
   arqueoRepo: ArqueoRepositoryPort;
+  copilotoIA: CopilotoIA;
   pinHasher: PinHasherPort;
 }
 
@@ -89,6 +96,7 @@ export class CajaFacade {
   private readonly configurarRedondeoUC: ConfigurarRedondeoUseCase;
   private readonly cerrarTurnoUC: CerrarTurnoUseCase;
   private readonly consultarHistorialArqueosUC: ConsultarHistorialArqueosUseCase;
+  private readonly interpretarCargaIAUC: InterpretarCargaIAUseCase;
 
   constructor(deps: CajaFacadeDependencies) {
     this.turnoRepo = deps.turnoRepo;
@@ -129,6 +137,7 @@ export class CajaFacade {
     this.consultarHistorialArqueosUC = new ConsultarHistorialArqueosUseCase(
       deps.arqueoRepo,
     );
+    this.interpretarCargaIAUC = new InterpretarCargaIAUseCase(deps.copilotoIA);
   }
 
   async listarOperadoresActivos(): Promise<OperadorPublicoDTO[]> {
@@ -263,5 +272,11 @@ export class CajaFacade {
     input: ConsultarHistorialArqueosInput,
   ): Promise<HistorialArqueosResultadoDTO> {
     return this.consultarHistorialArqueosUC.ejecutar(input);
+  }
+
+  async solicitarBorradorIA(
+    entrada: EntradaTextoVozIA,
+  ): Promise<InterpretarMovimientoResultadoDTO> {
+    return this.interpretarCargaIAUC.ejecutar(entrada);
   }
 }

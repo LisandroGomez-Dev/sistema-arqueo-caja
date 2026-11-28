@@ -206,3 +206,27 @@ export class RangoFechasInvalidoError extends DominioError {
     super(mensaje);
   }
 }
+
+/** Se lanza cuando la entrada enviada al Copiloto IA está vacía o es inválida. */
+export class EntradaIAInvalidaError extends DominioError {
+  readonly codigo = 'ENTRADA_IA_INVALIDA';
+  readonly statusHttp = 400;
+
+  constructor(
+    mensaje = 'Ingresá un texto o audio válido para interpretar el movimiento.',
+  ) {
+    super(mensaje);
+  }
+}
+
+/** Se lanza cuando Gemini API falla o supera el timeout (R3 · degradación elegante). */
+export class CopilotoIANoDisponibleError extends DominioError {
+  readonly codigo = 'COPILOTO_IA_NO_DISPONIBLE';
+  readonly statusHttp = 503;
+
+  constructor(
+    mensaje = 'El Copiloto IA no está disponible en este momento. Podés seguir usando la carga rápida manual sin interrupciones.',
+  ) {
+    super(mensaje);
+  }
+}

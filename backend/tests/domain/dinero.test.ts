@@ -28,4 +28,16 @@ describe('Value Object Dinero (RNF-01)', () => {
     expect(() => Dinero.desde('abc')).toThrow(MontoInvalidoError);
     expect(() => Dinero.desde('15.000,00')).toThrow(MontoInvalidoError);
   });
+
+  it('multiplica cantidades enteras y decimales con redondeo comercial exacto', () => {
+    expect(Dinero.desde('1200.00').multiplicar(3).aString()).toBe('3600.00');
+    expect(Dinero.desde('3500.00').multiplicar('0.5').aString()).toBe('1750.00');
+    expect(Dinero.desde('33.33').multiplicar(3).aString()).toBe('99.99');
+    expect(() => Dinero.desde('100.00').multiplicar('abc')).toThrow(
+      MontoInvalidoError,
+    );
+    expect(() => Dinero.desde('100.00').multiplicar(Number.NaN)).toThrow(
+      MontoInvalidoError,
+    );
+  });
 });

@@ -1,0 +1,29 @@
+import type { FastifyInstance } from 'fastify';
+import type { CajaFacade } from '../../../application/facade/CajaFacade.js';
+import { autenticarJWT, requerirRol } from '../plugins/jwtAuth.js';
+import { interpretarMovimientoBodySchema } from '../schemas/iaSchemas.js';
+
+export async function iaRoutes(
+  app: FastifyInstance,
+  cajaFacade: CajaFacade,
+): Promise<void> {
+  const preHandlerOperacion = [
+    autenticarJWT,
+    requerirRol(['CAJERO', 'ENCARGADO']),
+  ];
+
+  app.post(
+    '/ia/interpretar-movimiento',
+    { preHandler: preHandlerOperacion },
+    async (request, reply) => {
+      const body = interpretarMovimientoBodySchema.parse(request.body);
+      const resultado = await cajaFacade.solicitarBorradorIA({
+        texto: body.texto,
+        audioBase64: body.audio_base64,
+        audioMimeType: body.audio_mime_type,
+      });
+
+      return reply.status(200).send(resultado);
+    },
+  );
+}
